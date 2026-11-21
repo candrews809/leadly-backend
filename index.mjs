@@ -73,7 +73,7 @@ const INTERVAL_BY_PRICE = Object.fromEntries(
   Object.entries(PRICE_IDS).map(([key, price]) => [price, key.endsWith("_yearly") ? "yearly" : "monthly"])
 );
 
-async function createCheckoutSession(plan, userEmail, interval = "monthly") {
+async function createCheckoutSession(plan, userEmail, interval = "monthly", trialEndsAt = null) {
   // interval "yearly" -> use e.g. "starter_yearly" if it exists, else fall back to monthly
   const priceKey = interval === "yearly" && PRICE_IDS[plan + "_yearly"] ? plan + "_yearly" : plan;
   const priceId   = PRICE_IDS[priceKey] || PRICE_IDS.starter;
@@ -93,6 +93,15 @@ async function createCheckoutSession(plan, userEmail, interval = "monthly") {
   params.set("subscription_data[metadata][plan]", plan);
   params.set("subscription_data[metadata][interval]", priceKey.endsWith("_yearly") ? "yearly" : "monthly");
   if (userEmail) params.set("metadata[email]", userEmail);
+  // Honor the free trial the site promises: a free user who upgrades mid-trial
+  // is not charged until their 14-day trial ends. Stripe requires trial_end to
+  // be at least 48 hours out, so inside the last 2 days checkout charges now.
+  if (trialEndsAt) {
+    const endSec = Math.floor(new Date(trialEndsAt).getTime() / 1000);
+    if (Number.isFinite(endSec) && endSec > Math.floor(Date.now() / 1000) + 48 * 3600) {
+      params.set("subscription_data[trial_end]", String(endSec));
+    }
+  }
   const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
     headers: {
@@ -2451,7 +2460,8 @@ const server = createServer(async (req, res) => {
     req.on("end", async () => {
       try {
         const { plan, interval } = JSON.parse(body);
-        const session  = await createCheckoutSession(plan, user?.email, interval === "yearly" ? "yearly" : "monthly");
+        const trialEnd = user && user.plan === "free" ? user.trialEndsAt : null;
+        const session  = await createCheckoutSession(plan, user?.email, interval === "yearly" ? "yearly" : "monthly", trialEnd);
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ url: session.url }));
       } catch (err) {

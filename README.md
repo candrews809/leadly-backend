@@ -1,6 +1,6 @@
 # leadly-backend
 
-The API behind [Leadly](https://github.com/candrews809/leadly-saas), a lead-generation SaaS for local-service businesses. One Node.js service handles accounts, the lead pipeline, contact-email discovery, Stripe billing and conversion tracking.
+The API behind [Leadly](https://github.com/candrews809/leadly), a lead-generation SaaS for local-service businesses. One Node.js service handles accounts, the lead pipeline, contact-email discovery, Stripe billing and conversion tracking.
 
 ## Stack
 

@@ -1019,6 +1019,59 @@ nav{position:sticky;top:0;z-index:100;background:rgba(10,10,12,0.86);backdrop-fi
 }
 .trial-lock-title{font-size:20px;font-weight:600;letter-spacing:-0.02em;margin-bottom:10px}
 .trial-lock-body{font-size:14px;color:#9a9a9a;line-height:1.5;margin-bottom:22px}
+
+/* ── lead detail drawer ───────────────────────────────────────────────── */
+.lead-card{cursor:pointer}
+.lead-open-hint{position:absolute;right:34px;bottom:16px;font-size:11px;color:#00e87a;opacity:0;transition:opacity .15s ease;letter-spacing:.02em}
+.lead-card:hover .lead-open-hint,.lead-card:focus-visible .lead-open-hint{opacity:.9}
+.lead-loc{display:block;color:#9a9a9a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lead-detail{position:fixed;inset:0;z-index:500}
+.ld-backdrop{position:absolute;inset:0;background:rgba(0,0,0,0.6);opacity:0;transition:opacity .2s ease}
+.ld-panel{position:absolute;top:0;right:0;height:100%;width:min(460px,100%);background:#0d0d0d;border-left:1px solid rgba(255,255,255,0.09);box-shadow:-24px 0 60px rgba(0,0,0,0.5);overflow-y:auto;transform:translateX(24px);opacity:0;transition:transform .22s ease,opacity .22s ease}
+.lead-detail.open .ld-backdrop{opacity:1}
+.lead-detail.open .ld-panel{transform:none;opacity:1}
+.ld-head{display:flex;gap:14px;align-items:center;padding:22px 24px 18px;border-bottom:1px solid rgba(255,255,255,0.07);position:sticky;top:0;background:#0d0d0d;z-index:2}
+.ld-avatar{width:40px;height:40px;min-width:40px;font-size:15px;color:#00e87a;background:rgba(0,232,122,0.1);border-color:rgba(0,232,122,0.25)}
+.ld-titles{flex:1;min-width:0}
+.ld-title{font-family:'Archivo',sans-serif;font-size:19px;font-weight:600;letter-spacing:-0.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ld-sub{font-size:12px;color:#7a7a7a;margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ld-pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#00e87a;background:rgba(0,232,122,0.1);padding:3px 8px;border-radius:100px;font-weight:600}
+.ld-close{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#bbb;width:34px;height:34px;border-radius:8px;cursor:pointer;font-size:14px;flex-shrink:0}
+.ld-close:hover{color:#fff;background:rgba(255,255,255,0.1)}
+.ld-body{padding:20px 24px 28px;display:flex;flex-direction:column;gap:22px}
+.ld-label{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:#6d6d6d;font-weight:600;margin-bottom:10px}
+.ld-summary{font-size:14px;line-height:1.6;color:#c9c9c4;background:linear-gradient(168deg,rgba(0,232,122,0.06),rgba(0,232,122,0.01) 60%),#101010;border:1px solid rgba(0,232,122,0.16);border-radius:10px;padding:14px 16px}
+.ld-summary strong{color:#f5f5f0;font-weight:600}
+.ld-rows{border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden}
+.ld-row{display:grid;grid-template-columns:78px minmax(0,1fr);gap:12px;padding:12px 14px;border-top:1px solid rgba(255,255,255,0.06);font-size:14px;align-items:baseline}
+.ld-row:first-child{border-top:none}
+.ld-key{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:#6d6d6d;font-weight:500}
+.ld-val{min-width:0;overflow-wrap:anywhere;color:#f5f5f0}
+.ld-val a{color:#00e87a;text-decoration:none}
+.ld-val a:hover{text-decoration:underline;text-underline-offset:3px}
+.ld-missing{color:#5f5f5f}
+.ld-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ld-btn{display:flex;align-items:center;justify-content:center;padding:12px;border-radius:9px;font-weight:600;font-size:14px;text-decoration:none;font-family:'Inter',sans-serif;cursor:pointer;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:#f5f5f0}
+.ld-btn:hover{background:rgba(255,255,255,0.09)}
+.ld-btn.primary{background:#00e87a;color:#080808;border-color:#00e87a}
+.ld-btn.primary:hover{background:#00c96a}
+.ld-btn.disabled,.ld-btn:disabled{opacity:.35;pointer-events:none}
+.ld-map{height:240px;border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);background:#141414}
+.ld-map-empty,.ld-map-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#777;font-size:13px;padding:20px;line-height:1.5;height:auto;min-height:120px}
+.ld-map-sub{color:#555;font-size:12px;margin-top:4px}
+.ld-map-note{font-size:12px;color:#7a7a7a;margin-top:8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;line-height:1.5}
+.ld-map-note a{color:#00e87a;text-decoration:none;white-space:nowrap}
+.ld-map.leaflet-container{background:#141414;font-family:'Inter',sans-serif}
+.ld-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9) saturate(.6)}
+.ld-map .leaflet-control-attribution{font-size:9px;background:rgba(8,8,8,0.75);color:#777}
+.ld-map .leaflet-control-attribution a{color:#999}
+.ld-map .leaflet-bar a{background:#1a1a1a;color:#ddd;border-bottom-color:#2a2a2a}
+@media (max-width:768px){ .lead-open-hint{display:none} }
+@media (max-width:640px){
+  .ld-panel{top:auto;bottom:0;height:auto;max-height:92vh;width:100%;border-left:none;border-top:1px solid rgba(255,255,255,0.1);border-radius:16px 16px 0 0;transform:translateY(30px)}
+  .ld-head{border-radius:16px 16px 0 0}
+  .ld-map{height:200px}
+}
 </style>
 </head>
 <body>
@@ -1092,26 +1145,241 @@ function showTrialLock() {
   document.body.appendChild(overlay);
 }
 
+// ── lead detail: click a lead to see its map, phone, email and summary ────
+let leadMap = null, leadPanel = null, currentLeadId = null, leafletPromise = null;
+
+function esc(v) {
+  return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function safeUrl(u) {
+  u = String(u || '').trim();
+  if (!u) return '';
+  if (!/^https?:/i.test(u)) u = 'https://' + u;
+  return /^https?:[/][/][^/]/i.test(u) ? u : '';
+}
+function fmtDate(t) {
+  return new Date(t || Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
+function isProspect(l) { return l.source === 'prospect_search' || l.message === 'Added from lead search'; }
+function leadPlace(l) { return l.location || l.address || (l.geo && l.geo.label) || ''; }
+function leadById(id) { return allLeads.find(function (x) { return String(x._id) === String(id); }); }
+
+function leadCardHtml(l, i) {
+  const id = esc(l._id);
+  const tel = String(l.phone || '').replace(/[^0-9+]/g, '');
+  const web = safeUrl(l.website);
+  const place = leadPlace(l);
+  let h = '<div class="lead-card" data-idx="' + i + '" data-id="' + id + '" tabindex="0" title="View lead details">' +
+    '<div class="lead-avatar">' + esc((l.name || '?').charAt(0).toUpperCase()) + '</div>' +
+    '<div class="lead-body">' +
+    '<div class="lead-name">' + esc(l.name || 'Unknown') + '</div>';
+  if (l.email) h += '<div class="lead-email">' + esc(l.email) + '</div>';
+  if (l.phone) h += '<div class="lead-meta kv"><span class="meta-key">Tel</span><a class="lead-link" href="tel:' + esc(tel) + '">' + esc(l.phone) + '</a></div>';
+  if (web) h += '<div class="lead-meta kv"><span class="meta-key">Web</span><a class="lead-link" target="_blank" rel="noopener" href="' + esc(web) + '">' + esc(l.website) + '</a></div>';
+  if (place) h += '<div class="lead-meta kv"><span class="meta-key">Loc</span><span class="lead-loc">' + esc(place) + '</span></div>';
+  if (l.message) h += '<div class="lead-note">' + esc(l.message) + '</div>';
+  if (!l.email && l.website) h += '<button class="find-email-btn" id="fe-' + id + '" data-id="' + id + '" onclick="findEmail(this.dataset.id)">Find email</button>';
+  if (!l.phone && !l.website && !l.email) h += '<div class="lead-note">No contact info on file</div>';
+  h += '<div class="lead-date">' + fmtDate(l.timestamp) + '</div>' +
+    '<span class="lead-open-hint">View details &rarr;</span>' +
+    '</div>' +
+    '<button class="delete-lead-btn" data-id="' + id + '" onclick="deleteLead(this.dataset.id, this)" title="Delete lead">✕</button>' +
+    '</div>';
+  return h;
+}
+
+// Built only from what the lead actually gave us. Nothing is guessed.
+function leadSummary(l) {
+  const name = '<strong>' + esc(l.name || 'This lead') + '</strong>';
+  let s;
+  if (isProspect(l)) {
+    s = name + ' is a business you added from lead search' + (l.address ? ', located at ' + esc(l.address) : '') + '. ';
+    s += 'Google doesn&#39;t list owners or managers, so the person in charge isn&#39;t on file yet. ';
+    s += l.phone ? 'Call the main line and ask for the owner or manager.'
+      : (l.website ? 'Their website is the best place to find the owner.' : 'There&#39;s no contact info on file yet.');
+    return s;
+  }
+  s = name + ' is the person behind this request. They filled out your lead page on ' + fmtDate(l.timestamp) + '.';
+  s += l.message ? ' They asked about: &ldquo;' + esc(l.message) + '&rdquo;.' : ' They didn&#39;t leave a message.';
+  s += ' Fastest reply: ' + (l.phone ? 'call or text ' + esc(l.phone) : (l.email ? 'email ' + esc(l.email) : 'no contact info on file')) + '.';
+  return s;
+}
+
+function openLead(id) {
+  const l = leadById(id);
+  if (!l) return;
+  closeLead(true);
+  currentLeadId = String(l._id);
+  const prospect = isProspect(l);
+  const tel = String(l.phone || '').replace(/[^0-9+]/g, '');
+  const web = safeUrl(l.website);
+  const place = leadPlace(l);
+  function row(key, val) {
+    return '<div class="ld-row"><div class="ld-key">' + key + '</div><div class="ld-val">' + (val || '<span class="ld-missing">Not on file</span>') + '</div></div>';
+  }
+  const webLabel = String(l.website || '').replace(/^https?:[/][/](www[.])?/i, '').replace(/[/]$/, '');
+  const h =
+    '<div class="ld-backdrop" data-close="1"></div>' +
+    '<aside class="ld-panel" role="dialog" aria-modal="true" aria-labelledby="ld-title">' +
+      '<div class="ld-head">' +
+        '<div class="lead-avatar ld-avatar">' + esc((l.name || '?').charAt(0).toUpperCase()) + '</div>' +
+        '<div class="ld-titles"><div class="ld-title" id="ld-title">' + esc(l.name || 'Unknown') + '</div>' +
+        '<div class="ld-sub"><span class="ld-pill">' + (prospect ? 'Lead search' : 'Your lead page') + '</span><span>Added ' + fmtDate(l.timestamp) + '</span></div></div>' +
+        '<button class="ld-close" data-close="1" aria-label="Close">✕</button>' +
+      '</div>' +
+      '<div class="ld-body">' +
+        '<section><div class="ld-label">Who&#39;s in charge</div><div class="ld-summary">' + leadSummary(l) + '</div></section>' +
+        '<section><div class="ld-label">Contact</div><div class="ld-rows">' +
+          row('Phone', l.phone ? '<a href="tel:' + esc(tel) + '">' + esc(l.phone) + '</a>' : '') +
+          row('Email', l.email ? '<a href="mailto:' + esc(l.email) + '">' + esc(l.email) + '</a>' : '') +
+          (web ? row('Website', '<a href="' + esc(web) + '" target="_blank" rel="noopener">' + esc(webLabel) + '</a>') : '') +
+          row(prospect ? 'Address' : 'Location', esc(place)) +
+        '</div></section>' +
+        '<div class="ld-actions">' +
+          (tel ? '<a class="ld-btn primary" href="tel:' + esc(tel) + '">Call</a>' : '<span class="ld-btn primary disabled">Call</span>') +
+          (l.email ? '<a class="ld-btn" href="mailto:' + esc(l.email) + '">Email</a>'
+            : (web ? '<button class="ld-btn" data-find="' + esc(l._id) + '">Find email</button>' : '<span class="ld-btn disabled">Email</span>')) +
+        '</div>' +
+        '<section><div class="ld-label">On the map</div><div class="ld-map ld-map-loading">Loading map…</div><div class="ld-map-note"></div></section>' +
+      '</div>' +
+    '</aside>';
+  const wrap = document.createElement('div');
+  wrap.id = 'lead-detail';
+  wrap.className = 'lead-detail';
+  wrap.innerHTML = h;
+  wrap.addEventListener('click', function (e) {
+    if (e.target.closest('[data-close]')) { closeLead(); return; }
+    const f = e.target.closest('[data-find]');
+    if (f) findEmailFromPanel(f);
+  });
+  document.body.appendChild(wrap);
+  document.body.style.overflow = 'hidden';
+  leadPanel = wrap;
+  requestAnimationFrame(function () { wrap.classList.add('open'); });
+  const closeBtn = wrap.querySelector('.ld-close');
+  if (closeBtn) closeBtn.focus();
+  showLeadMap(l);
+}
+
+function closeLead(immediate) {
+  const w = leadPanel;
+  leadPanel = null;
+  currentLeadId = null;
+  if (leadMap) { leadMap.remove(); leadMap = null; }
+  document.body.style.overflow = '';
+  if (!w) return;
+  w.removeAttribute('id');
+  if (immediate) { w.remove(); return; }
+  w.classList.remove('open');
+  setTimeout(function () { w.remove(); }, 230);
+}
+
+async function findEmailFromPanel(btn) {
+  const id = btn.getAttribute('data-find');
+  btn.disabled = true;
+  btn.textContent = 'Searching…';
+  await findEmail(id);
+  if (currentLeadId !== String(id)) return;
+  const l = leadById(id);
+  if (l && l.email) openLead(id);
+  else btn.textContent = 'No email found';
+}
+
+function mapBox() { return leadPanel ? leadPanel.querySelector('.ld-map') : null; }
+function mapEmpty(title, sub) {
+  const box = mapBox();
+  if (!box) return;
+  box.className = 'ld-map ld-map-empty';
+  box.innerHTML = '<div>' + title + '</div>' + (sub ? '<div class="ld-map-sub">' + sub + '</div>' : '');
+}
+
+function showLeadMap(l) {
+  const g = l.geo;
+  if (g && typeof g.lat === 'number' && typeof g.lng === 'number') { drawLeadMap(l, g); return; }
+  if (!l.location && !l.address) {
+    mapEmpty('No location on file for this lead.', isProspect(l) ? '' : 'New leads from your page show a City/ZIP or an approximate area here.');
+    return;
+  }
+  const id = String(l._id);
+  fetch(API + '/leads/' + encodeURIComponent(id) + '/locate', { method: 'POST', headers: { Authorization: 'Bearer ' + token } })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && d.geo) l.geo = d.geo;
+      if (currentLeadId !== id) return;
+      if (d && d.geo) drawLeadMap(l, d.geo);
+      else mapEmpty('We couldn&#39;t place this address on the map.', esc(l.location || l.address));
+    })
+    .catch(function () { if (currentLeadId === id) mapEmpty('Map unavailable right now.', 'Try again in a moment.'); });
+}
+
+function drawLeadMap(l, g) {
+  const id = String(l._id);
+  loadLeaflet().then(function () {
+    const box = mapBox();
+    if (currentLeadId !== id || !box) return;
+    box.className = 'ld-map';
+    box.innerHTML = '';
+    const approx = g.source === 'ip';
+    leadMap = L.map(box, { scrollWheelZoom: false }).setView([g.lat, g.lng], approx ? 10 : 15);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+    }).addTo(leadMap);
+    if (approx) {
+      L.circle([g.lat, g.lng], { radius: 8000, color: '#00e87a', weight: 1.5, fillColor: '#00e87a', fillOpacity: 0.12 }).addTo(leadMap);
+    } else {
+      L.circleMarker([g.lat, g.lng], { radius: 9, color: '#080808', weight: 3, fillColor: '#00e87a', fillOpacity: 1 }).addTo(leadMap);
+    }
+    setTimeout(function () { if (leadMap) leadMap.invalidateSize(); }, 260);
+    const note = leadPanel && leadPanel.querySelector('.ld-map-note');
+    if (note) {
+      const how = approx ? 'Approximate area, based on where the form was sent from'
+        : (g.source === 'form' ? 'From the City/ZIP the lead entered' : 'From the address on file');
+      const q = approx ? (g.lat + ',' + g.lng) : (l.address || l.location || g.label || (g.lat + ',' + g.lng));
+      note.innerHTML = '<span>' + how + (g.label ? ': ' + esc(g.label) : '') + '</span>' +
+        '<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(q) + '">Open in Google Maps</a>';
+    }
+  }).catch(function () { if (currentLeadId === id) mapEmpty('Map could not load.', esc(g.label || '')); });
+}
+
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (leafletPromise) return leafletPromise;
+  leafletPromise = new Promise(function (resolve, reject) {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+    css.crossOrigin = '';
+    document.head.appendChild(css);
+    const s = document.createElement('script');
+    s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    s.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+    s.crossOrigin = '';
+    s.onload = function () { resolve(); };
+    s.onerror = function () { leafletPromise = null; reject(new Error('leaflet')); };
+    document.head.appendChild(s);
+  });
+  return leafletPromise;
+}
+
+document.addEventListener('click', function (e) {
+  const card = e.target.closest ? e.target.closest('.lead-card') : null;
+  if (!card || e.target.closest('a,button,input')) return;
+  openLead(card.getAttribute('data-id'));
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && leadPanel) { closeLead(); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('lead-card')) {
+    e.preventDefault();
+    openLead(e.target.getAttribute('data-id'));
+  }
+});
+
 function renderDashboard(d) {
   const leadsHtml = allLeads.length === 0
     ? \`<div class="empty"><p>No leads yet.</p><p style="color:#777;font-size:14px;margin-top:8px;line-height:1.55">Search for businesses on the right to add your first one,<br>or share your page link to capture them automatically.</p></div>\`
-    : allLeads.map((l, i) => {
-        const initial = (l.name || '?')[0].toUpperCase();
-        return \`<div class="lead-card" data-idx="\${i}">
-          <div class="lead-avatar">\${initial}</div>
-          <div class="lead-body">
-            <div class="lead-name">\${l.name || 'Unknown'}</div>
-            \${l.email ? \`<div class="lead-email">\${l.email}</div>\` : ''}
-            \${l.phone ? \`<div class="lead-meta kv"><span class="meta-key">Tel</span><a class="lead-link" href="tel:\${String(l.phone).replace(/[^0-9+]/g,'')}">\${l.phone}</a></div>\` : ''}
-            \${l.website ? \`<div class="lead-meta kv"><span class="meta-key">Web</span><a class="lead-link" target="_blank" rel="noopener" href="\${String(l.website).indexOf('http')===0?l.website:'https://'+l.website}">\${l.website}</a></div>\` : ''}
-            \${l.message ? \`<div class="lead-note">\${l.message}</div>\` : ''}
-            \${!l.email && l.website ? \`<button class="find-email-btn" id="fe-\${l._id}" onclick="findEmail('\${l._id}')">Find email</button>\` : ''}
-          \${!l.phone && !l.website && !l.email ? '<div class="lead-note">No contact info on file</div>' : ''}
-            <div class="lead-date">\${new Date(l.timestamp || Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</div>
-          </div>
-          <button class="delete-lead-btn" onclick="deleteLead('\${l._id}', this)" title="Delete lead">✕</button>
-        </div>\`;
-      }).join('');
+    : allLeads.map((l, i) => leadCardHtml(l, i)).join('');
 
   document.getElementById('app').innerHTML = \`
 <nav>
@@ -1179,13 +1447,14 @@ function searchLeads(query) {
   const q = query.toLowerCase().trim();
   const cards = document.querySelectorAll('.lead-card');
   let visible = 0;
-  cards.forEach((card, i) => {
-    const l = allLeads[i];
+  cards.forEach((card) => {
+    const l = leadById(card.getAttribute('data-id')) || {};
     const match = !q ||
       (l.name  || '').toLowerCase().includes(q) ||
       (l.email || '').toLowerCase().includes(q) ||
       (l.phone || '').toLowerCase().includes(q) ||
-      (l.message || '').toLowerCase().includes(q);
+      (l.message || '').toLowerCase().includes(q) ||
+      leadPlace(l).toLowerCase().includes(q);
     card.style.display = match ? 'flex' : 'none';
     if (match) visible++;
   });
@@ -1384,6 +1653,7 @@ async function addProspect(i) {
     let phone = p.phone || '';
     let website = '';
     let address = p.address || '';
+    let lat = null, lng = null;
     if (p.placeId) {
       try {
         const dRes = await fetch(API + '/place-details?placeId=' + encodeURIComponent(p.placeId), {
@@ -1393,6 +1663,7 @@ async function addProspect(i) {
         if (d.phone) phone = d.phone;
         if (d.website) website = d.website;
         if (d.address) address = d.address;
+        if (typeof d.lat === 'number' && typeof d.lng === 'number') { lat = d.lat; lng = d.lng; }
       } catch (e) { /* fall back to whatever we had */ }
     }
     const saveRes = await fetch(API + '/leads', {
@@ -1404,6 +1675,8 @@ async function addProspect(i) {
         phone: phone,
         address: address,
         website: website,
+        lat: lat,
+        lng: lng,
         message: 'Added from lead search',
         businessSlug: localStorage.getItem('leadly_slug') || 'get-leadly',
         source: 'prospect_search'
@@ -1423,24 +1696,8 @@ async function addProspect(i) {
     btn.textContent = 'Added';
     toast('Lead added!');
     bumpStats(1);
-    allLeads.unshift({ _id: saveData.id, name: p.name, email: '', phone: phone, address: address, website: website, timestamp: new Date() });
-    document.getElementById('leads-list').innerHTML = allLeads.map((l, idx) => {
-      const initial = (l.name || '?')[0].toUpperCase();
-      return \`<div class="lead-card" data-idx="\${idx}">
-        <div class="lead-avatar">\${initial}</div>
-        <div class="lead-body">
-          <div class="lead-name">\${l.name || 'Unknown'}</div>
-          \${l.email ? \`<div class="lead-email">\${l.email}</div>\` : ''}
-          \${l.phone ? \`<div class="lead-meta kv"><span class="meta-key">Tel</span><a class="lead-link" href="tel:\${String(l.phone).replace(/[^0-9+]/g,'')}">\${l.phone}</a></div>\` : ''}
-          \${l.website ? \`<div class="lead-meta kv"><span class="meta-key">Web</span><a class="lead-link" target="_blank" rel="noopener" href="\${String(l.website).indexOf('http')===0?l.website:'https://'+l.website}">\${l.website}</a></div>\` : ''}
-          \${l.address ? \`<div class="lead-meta kv"><span class="meta-key">Map</span><a class="lead-link" target="_blank" rel="noopener" href="https://maps.google.com/?q=\${encodeURIComponent(l.address)}">\${l.address}</a></div>\` : ''}
-          \${!l.email && l.website ? \`<button class="find-email-btn" id="fe-\${l._id}" onclick="findEmail('\${l._id}')">Find email</button>\` : ''}
-          \${!l.phone && !l.website && !l.email ? '<div class="lead-note">No contact info on file</div>' : ''}
-          <div class="lead-date">\${new Date(l.timestamp || Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</div>
-        </div>
-        <button class="delete-lead-btn" onclick="deleteLead('\${l._id}', this)" title="Delete lead">✕</button>
-      </div>\`;
-    }).join('');
+    allLeads.unshift({ _id: saveData.id, name: p.name, email: '', phone: phone, address: address, website: website, message: 'Added from lead search', source: 'prospect_search', geo: saveData.geo || null, timestamp: new Date() });
+    document.getElementById('leads-list').innerHTML = allLeads.map((l, idx) => leadCardHtml(l, idx)).join('');
   } catch(e) {
     btn.disabled = false; btn.textContent = 'Add lead';
     toast('Failed to add lead');
@@ -1665,6 +1922,7 @@ button:hover{background:#00c96a}
       <input type="text" id="name" placeholder="Your name" required>
       <input type="email" id="email" placeholder="Email address" required>
       <input type="tel" id="phone" placeholder="Phone number">
+      <input type="text" id="location" placeholder="City or ZIP (optional)">
       <input type="text" id="message" placeholder="What do you need help with?">
       <button onclick="submitLead()">Get My Free Quote →</button>
     </div>
@@ -1687,6 +1945,7 @@ async function submitLead() {
     body: JSON.stringify({ name, email,
       phone: document.getElementById('phone').value,
       message: document.getElementById('message').value,
+      location: document.getElementById('location').value,
       business: '${biz.businessName}',
       businessSlug: '${biz.slug}',
       url: window.location.href
@@ -1702,6 +1961,71 @@ async function submitLead() {
 
 // ─── Plan caps ─────────────────────────────────────────────────────────────
 const PLAN_CAPS = { free: 50, starter: 150, pro: 250, agency: 999999 };
+
+// ─── Lead location (map in the lead detail panel) ─────────────────────────
+const GEO_UA = "Leadly/1.0 (+https://useleadly.io)";
+
+function clientIp(req) {
+  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return (fwd || req.socket?.remoteAddress || "").replace(/^::ffff:/, "");
+}
+
+function isPublicIp(ip) {
+  if (!ip || ip === "::1") return false;
+  if (/^(10|127|0)\./.test(ip) || /^192\.168\./.test(ip) || /^169\.254\./.test(ip)) return false;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip)) return false;
+  if (/^(fc|fd|fe80)/i.test(ip)) return false;
+  return /^[0-9a-f:.]+$/i.test(ip);
+}
+
+async function geocodeText(q) {
+  const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=" + encodeURIComponent(q), {
+    headers: { "User-Agent": GEO_UA, "Accept-Language": "en" },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!r.ok) return null;
+  const data = await r.json();
+  const hit = Array.isArray(data) ? data[0] : null;
+  const lat = Number(hit?.lat), lng = Number(hit?.lon);
+  if (!hit || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
+async function geocodeIp(ip) {
+  if (!isPublicIp(ip)) return null;
+  const r = await fetch("https://ipapi.co/" + encodeURIComponent(ip) + "/json/", {
+    headers: { "User-Agent": GEO_UA },
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!r.ok) return null;
+  const j = await r.json();
+  const lat = Number(j?.latitude), lng = Number(j?.longitude);
+  if (!j || j.error || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const label = [j.city, j.region_code || j.region, j.country_code === "US" ? "" : j.country_name].filter(Boolean).join(", ");
+  return { lat, lng, label };
+}
+
+// City/ZIP the visitor typed -> address on file -> approximate visitor IP.
+// Only coordinates and a place label are stored, never the IP itself.
+async function resolveLeadGeo(lead, ip) {
+  try {
+    if (lead.location) {
+      const g = await geocodeText(String(lead.location).slice(0, 120));
+      if (g) return { ...g, label: String(lead.location).slice(0, 120), source: "form", approx: false };
+    }
+    if (lead.address) {
+      const g = await geocodeText(String(lead.address).slice(0, 200));
+      if (g) return { ...g, label: String(lead.address).slice(0, 160), source: "address", approx: false };
+    }
+    if (ip) {
+      const g = await geocodeIp(ip);
+      if (g) return { ...g, source: "ip", approx: true };
+    }
+  } catch (err) {
+    console.error("Geocode error:", err.message);
+  }
+  return null;
+}
 
 // ─── HTTP Server ───────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
@@ -2171,6 +2495,32 @@ const server = createServer(async (req, res) => {
     return;
   }
 
+  // ── POST /leads/:id/locate ──────────────────────────────────────────────
+  // Places an older lead on the map from its City/ZIP or address, then caches it.
+  if (req.method === "POST" && url.startsWith("/leads/") && url.endsWith("/locate")) {
+    const tok  = req.headers.authorization?.replace("Bearer ", "");
+    const user = await getUserFromToken(tok);
+    if (!user) { res.writeHead(401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Unauthorized" })); return; }
+    const leadId = url.split("/")[2];
+    try {
+      if (!ObjectId.isValid(leadId)) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Bad lead id" })); return; }
+      const database = await getDb();
+      const lead = await database.collection("leads").findOne({ _id: new ObjectId(leadId), businessSlug: user.slug });
+      if (!lead) { res.writeHead(404, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Lead not found" })); return; }
+      let geo = lead.geo || null;
+      if (!geo) {
+        geo = await resolveLeadGeo({ location: lead.location, address: lead.address }, null);
+        if (geo) await database.collection("leads").updateOne({ _id: lead._id }, { $set: { geo } });
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ geo }));
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
+
 
   // ── POST /leads/:id/find-email ──────────────────────────────────────────
   // Best-effort: fetch the lead's website and look for a contact address.
@@ -2346,7 +2696,7 @@ const server = createServer(async (req, res) => {
     if (!placeId) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "No placeId" })); return; }
     try {
       const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-      const fields = "formatted_phone_number,international_phone_number,website,formatted_address";
+      const fields = "formatted_phone_number,international_phone_number,website,formatted_address,geometry";
       const gUrl = "https://maps.googleapis.com/maps/api/place/details/json?place_id=" + encodeURIComponent(placeId) + "&fields=" + fields + "&key=" + apiKey;
       const r = await fetch(gUrl);
       const data = await r.json();
@@ -2356,6 +2706,8 @@ const server = createServer(async (req, res) => {
         phone:   p.formatted_phone_number || p.international_phone_number || "",
         website: p.website || "",
         address: p.formatted_address || "",
+        lat:     p.geometry?.location?.lat ?? null,
+        lng:     p.geometry?.location?.lng ?? null,
       }));
     } catch (err) {
       res.writeHead(500, { "Content-Type": "application/json" });
@@ -2370,11 +2722,22 @@ const server = createServer(async (req, res) => {
     req.on("end", async () => {
       try {
         const lead = { ...JSON.parse(body), timestamp: new Date() };
+        // Never trust client-sent ids or coordinates as-is
+        const sentLat = Number(lead.lat), sentLng = Number(lead.lng);
+        delete lead._id; delete lead.geo; delete lead.lat; delete lead.lng;
+        if (typeof lead.location === "string" && lead.location.trim()) lead.location = lead.location.trim().slice(0, 120);
+        else delete lead.location;
         // If an authenticated user is saving, trust the token over the client-sent slug
         const authTok = req.headers.authorization?.replace("Bearer ", "");
+        let authUser = null;
         if (authTok) {
-          const authUser = await getUserFromToken(authTok);
+          authUser = await getUserFromToken(authTok);
           if (authUser?.slug) lead.businessSlug = authUser.slug;
+        }
+        // Leads added from Places search arrive with the business's real coordinates
+        if (authUser && Number.isFinite(sentLat) && Number.isFinite(sentLng) &&
+            Math.abs(sentLat) <= 90 && Math.abs(sentLng) <= 180 && !(sentLat === 0 && sentLng === 0)) {
+          lead.geo = { lat: sentLat, lng: sentLng, label: String(lead.address || "").slice(0, 160), source: "address", approx: false };
         }
         const database = await getDb();
         // Look the owner up FIRST so we can enforce their monthly plan cap
@@ -2400,6 +2763,14 @@ const server = createServer(async (req, res) => {
           }
         }
         const insertResult = await database.collection("leads").insertOne(lead);
+        if (!lead.geo) {
+          // Place the lead on the map in the background so the form stays fast.
+          // Order: City/ZIP they typed -> saved address -> approximate visitor IP (public form only).
+          const ip = authUser ? null : clientIp(req);
+          resolveLeadGeo(lead, ip).then(geo => {
+            if (geo) return database.collection("leads").updateOne({ _id: insertResult.insertedId }, { $set: { geo } });
+          }).catch(err => console.error("Lead geo error:", err.message));
+        }
         if (owner) {
           // Count the capture. New month -> start the monthly tally at 1.
           const key   = monthKey();
@@ -2421,7 +2792,7 @@ const server = createServer(async (req, res) => {
           });
         }
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ success: true, id: insertResult.insertedId }));
+        res.end(JSON.stringify({ success: true, id: insertResult.insertedId, geo: lead.geo || null }));
       } catch (err) {
         console.error("Lead error:", err.message);
         res.writeHead(500, { "Content-Type": "application/json" });

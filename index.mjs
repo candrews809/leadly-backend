@@ -2005,6 +2005,19 @@ async function geocodeIp(ip) {
   return { lat, lng, label };
 }
 
+// Free geocoders often miss addresses with suite/office numbers, so try:
+// full address -> address without unit parts -> city/state/ZIP (approximate).
+const UNIT_RE = /\b(ste|suite|unit|apt|apartment|office|ofc|fl|floor|bldg|building|rm|room|dept|po box)\b\.?\s*#?\s*\d[\w-]*|#\s*[\w-]+/gi;
+function addressVariants(full) {
+  const out = [];
+  const add = (q, approx) => { q = q.replace(/\s+/g, " ").replace(/\s*,\s*/g, ", ").replace(/^,\s*|,\s*$/g, "").trim(); if (q && !out.some((o) => o.q === q)) out.push({ q, approx }); };
+  add(full, false);
+  const parts = full.split(",").map((p) => p.replace(UNIT_RE, "").trim()).filter(Boolean);
+  add(parts.join(", "), false);
+  if (parts.length >= 3) add(parts.slice(-3).join(", "), true);
+  return out;
+}
+
 // City/ZIP the visitor typed -> address on file -> approximate visitor IP.
 // Only coordinates and a place label are stored, never the IP itself.
 async function resolveLeadGeo(lead, ip) {
@@ -2014,8 +2027,13 @@ async function resolveLeadGeo(lead, ip) {
       if (g) return { ...g, label: String(lead.location).slice(0, 120), source: "form", approx: false };
     }
     if (lead.address) {
-      const g = await geocodeText(String(lead.address).slice(0, 200));
-      if (g) return { ...g, label: String(lead.address).slice(0, 160), source: "address", approx: false };
+      const full = String(lead.address).slice(0, 200);
+      const tries = addressVariants(full);
+      for (let i = 0; i < tries.length; i++) {
+        if (i > 0) await new Promise((ok) => setTimeout(ok, 1100)); // Nominatim allows 1 request/sec
+        const g = await geocodeText(tries[i].q);
+        if (g) return { ...g, label: full.slice(0, 160), source: "address", approx: tries[i].approx };
+      }
     }
     if (ip) {
       const g = await geocodeIp(ip);

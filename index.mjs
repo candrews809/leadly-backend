@@ -1066,6 +1066,58 @@ nav{position:sticky;top:0;z-index:100;background:rgba(10,10,12,0.86);backdrop-fi
 .ld-map .leaflet-control-attribution{font-size:9px;background:rgba(8,8,8,0.75);color:#777}
 .ld-map .leaflet-control-attribution a{color:#999}
 .ld-map .leaflet-bar a{background:#1a1a1a;color:#ddd;border-bottom-color:#2a2a2a}
+.map-open-btn{display:inline-flex;align-items:center;gap:6px;background:rgba(0,232,122,0.1);color:#00e87a;border:1px solid rgba(0,232,122,0.3);padding:7px 12px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;font-family:'Inter',sans-serif}
+.map-open-btn:hover{background:rgba(0,232,122,0.18)}
+.leads-head-right{display:flex;align-items:center;gap:12px}
+.ld-map-wrap{position:relative}
+.ld-map.leaflet-container{cursor:zoom-in}
+.ld-map-expand{position:absolute;top:8px;right:8px;z-index:800;background:rgba(8,8,8,0.82);color:#f5f5f0;border:1px solid rgba(255,255,255,0.16);border-radius:7px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif}
+.ld-map-expand:hover{border-color:#00e87a;color:#00e87a}
+.fm{position:fixed;inset:0;z-index:450;background:#080808;display:flex;flex-direction:column;opacity:0;transition:opacity .2s ease}
+.fm.open{opacity:1}
+.fm-head{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid rgba(255,255,255,0.08);background:#0d0d0d}
+.fm-titles{display:flex;align-items:baseline;gap:14px;flex:1;min-width:0}
+.fm-title{font-weight:700;font-size:16px;color:#f5f5f0;white-space:nowrap}
+.fm-count{font-size:13px;color:#7a7a7a;flex:1;min-width:0}
+.fm-close{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:#f5f5f0;border-radius:8px;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer;font-family:'Inter',sans-serif}
+.fm-close:hover{background:rgba(255,255,255,0.12)}
+.fm-main{flex:1;display:flex;min-height:0;position:relative}
+.fm-map{flex:1;min-width:0;background:#141414}
+.fm-map.leaflet-container{background:#141414;font-family:'Inter',sans-serif}
+.fm-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9) saturate(.6)}
+.fm-map .leaflet-control-attribution{font-size:9px;background:rgba(8,8,8,0.75);color:#777}
+.fm-map .leaflet-control-attribution a{color:#999}
+.fm-map .leaflet-bar a{background:#1a1a1a;color:#ddd;border-bottom-color:#2a2a2a}
+.fm-list{width:340px;border-left:1px solid rgba(255,255,255,0.08);background:#0d0d0d;display:flex;flex-direction:column;min-height:0}
+.fm-list-head{padding:14px 18px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:12px;color:#8a8a8a;line-height:1.5}
+.fm-list-head strong{color:#f5f5f0}
+.fm-handle{display:none}
+.fm-items{overflow-y:auto;flex:1}
+.fm-item{display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer}
+.fm-item:hover,.fm-item:focus{background:rgba(0,232,122,0.06);outline:none}
+.fm-item .lead-avatar{width:32px;height:32px;font-size:13px;flex-shrink:0}
+.fm-item-txt{min-width:0;flex:1}
+.fm-item-name{font-size:14px;font-weight:600;color:#f5f5f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-item-sub{font-size:12px;color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-section{padding:14px 18px 6px;font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:#6d6d6d;font-weight:600}
+.fm-empty{padding:24px 18px;color:#777;font-size:13px;line-height:1.55}
+.fm-status{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:800;background:rgba(8,8,8,0.88);border:1px solid rgba(255,255,255,0.12);color:#ccc;font-size:12px;padding:7px 14px;border-radius:100px;pointer-events:none;white-space:nowrap}
+.fm-status:empty{display:none}
+.fm-pin{width:16px;height:16px;box-sizing:border-box;border-radius:50%;background:#00e87a;border:3px solid #080808;box-shadow:0 0 0 1px rgba(0,232,122,0.6)}
+.fm-pin.approx{background:rgba(0,232,122,0.35);border-color:rgba(0,232,122,0.9);box-shadow:none}
+.fm-pin.hot{transform:scale(1.4);box-shadow:0 0 0 5px rgba(0,232,122,0.35)}
+.fm-cluster{display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(0,232,122,0.22);border:2px solid #00e87a;color:#f5f5f0;font-weight:700;font-size:13px;font-family:'Inter',sans-serif;box-sizing:border-box}
+@media (max-width:640px){
+  .fm-head{padding:12px 14px;gap:10px}
+  .fm-title{font-size:15px}
+  .fm-titles{flex-direction:column;align-items:flex-start;gap:2px}
+  .fm-count{font-size:12px}
+  .fm-list{position:absolute;left:0;right:0;bottom:0;width:auto;height:150px;border-left:none;border-top:1px solid rgba(255,255,255,0.12);border-radius:16px 16px 0 0;z-index:900;transition:height .22s ease;box-shadow:0 -16px 40px rgba(0,0,0,0.5)}
+  .fm-list.expanded{height:70%}
+  .fm-handle{display:block;width:40px;height:4px;border-radius:4px;background:#444;margin:8px auto 0}
+  .fm-list-head{cursor:pointer;padding:10px 16px 12px}
+  .fm-status{top:10px}
+}
 @media (max-width:768px){ .lead-open-hint{display:none} }
 @media (max-width:640px){
   .ld-panel{top:auto;bottom:0;height:auto;max-height:92vh;width:100%;border-left:none;border-top:1px solid rgba(255,255,255,0.1);border-radius:16px 16px 0 0;transform:translateY(30px)}
@@ -1162,7 +1214,10 @@ function fmtDate(t) {
 }
 function isProspect(l) { return l.source === 'prospect_search' || l.message === 'Added from lead search'; }
 function leadPlace(l) { return l.location || l.address || (l.geo && l.geo.label) || ''; }
-function leadById(id) { return allLeads.find(function (x) { return String(x._id) === String(id); }); }
+function leadById(id) {
+  const m = function (x) { return String(x._id) === String(id); };
+  return allLeads.find(m) || mapLeads.find(m);
+}
 
 function leadCardHtml(l, i) {
   const id = esc(l._id);
@@ -1240,7 +1295,8 @@ function openLead(id) {
           (l.email ? '<a class="ld-btn" href="mailto:' + esc(l.email) + '">Email</a>'
             : (web ? '<button class="ld-btn" data-find="' + esc(l._id) + '">Find email</button>' : '<span class="ld-btn disabled">Email</span>')) +
         '</div>' +
-        '<section><div class="ld-label">On the map</div><div class="ld-map ld-map-loading">Loading map…</div><div class="ld-map-note"></div></section>' +
+        '<section><div class="ld-label">On the map</div><div class="ld-map-wrap"><div class="ld-map ld-map-loading">Loading map…</div>' +
+        '<button class="ld-map-expand" data-fullmap="' + esc(l._id) + '" title="See all your leads on a full-screen map">Full map</button></div><div class="ld-map-note"></div></section>' +
       '</div>' +
     '</aside>';
   const wrap = document.createElement('div');
@@ -1251,6 +1307,8 @@ function openLead(id) {
     if (e.target.closest('[data-close]')) { closeLead(); return; }
     const f = e.target.closest('[data-find]');
     if (f) findEmailFromPanel(f);
+    const fm = e.target.closest('[data-fullmap]');
+    if (fm) openLeadsMap(fm.getAttribute('data-fullmap'));
   });
   document.body.appendChild(wrap);
   document.body.style.overflow = 'hidden';
@@ -1266,7 +1324,7 @@ function closeLead(immediate) {
   leadPanel = null;
   currentLeadId = null;
   if (leadMap) { leadMap.remove(); leadMap = null; }
-  document.body.style.overflow = '';
+  document.body.style.overflow = fullMap ? 'hidden' : '';
   if (!w) return;
   w.removeAttribute('id');
   if (immediate) { w.remove(); return; }
@@ -1325,6 +1383,7 @@ function drawLeadMap(l, g) {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
     }).addTo(leadMap);
+    leadMap.on('click', function () { openLeadsMap(id); });
     if (approx) {
       L.circle([g.lat, g.lng], { radius: 8000, color: '#00e87a', weight: 1.5, fillColor: '#00e87a', fillOpacity: 0.12 }).addTo(leadMap);
     } else {
@@ -1363,6 +1422,226 @@ function loadLeaflet() {
   return leafletPromise;
 }
 
+// ── full-screen map of every saved lead ──────────────────────────────────
+let fullMap = null, fmMap = null, fmCluster = null, fmMarkers = {}, mapLeads = [], fmGen = 0, clusterPromise = null, fmAutoFit = false;
+
+function hasGeo(l) { return !!(l && l.geo && typeof l.geo.lat === 'number' && typeof l.geo.lng === 'number'); }
+function isPhoneView() { return window.innerWidth <= 640; }
+
+function loadCluster() {
+  if (window.L && L.markerClusterGroup) return Promise.resolve();
+  if (clusterPromise) return clusterPromise;
+  clusterPromise = new Promise(function (resolve, reject) {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css';
+    css.integrity = 'sha256-YU3qCpj/P06tdPBJGPax0bm6Q1wltfwjsho5TR4+TYc=';
+    css.crossOrigin = '';
+    document.head.appendChild(css);
+    const s = document.createElement('script');
+    s.src = 'https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js';
+    s.integrity = 'sha256-Hk4dIpcqOSb0hZjgyvFOP+cEmDXUKKNE/tT542ZbNQg=';
+    s.crossOrigin = '';
+    s.onload = function () { resolve(); };
+    s.onerror = function () { clusterPromise = null; reject(new Error('cluster')); };
+    document.head.appendChild(s);
+  });
+  return clusterPromise;
+}
+
+function fetchMapLeads() {
+  return fetch(API + '/leads/map', { headers: { Authorization: 'Bearer ' + token } })
+    .then(function (r) { if (!r.ok) throw new Error('map ' + r.status); return r.json(); })
+    .then(function (d) { return Array.isArray(d.leads) ? d.leads : allLeads.slice(); })
+    .catch(function () { return allLeads.slice(); });
+}
+
+function openLeadsMap(focusId) {
+  if (leadPanel) closeLead(true);
+  if (fullMap) closeLeadsMap(true);
+  const gen = ++fmGen;
+  const wrap = document.createElement('div');
+  wrap.className = 'fm';
+  wrap.id = 'full-map';
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-modal', 'true');
+  wrap.setAttribute('aria-label', 'Your leads on the map');
+  wrap.innerHTML =
+    '<div class="fm-head"><div class="fm-titles"><div class="fm-title">Your leads on the map</div><div class="fm-count">Loading your leads…</div></div>' +
+    '<button class="fm-close" data-fmclose="1">Close</button></div>' +
+    '<div class="fm-main"><div class="fm-map"></div><div class="fm-status"></div>' +
+    '<aside class="fm-list"><div class="fm-handle" data-fmtoggle="1"></div><div class="fm-list-head" data-fmtoggle="1">Loading…</div><div class="fm-items"></div></aside></div>';
+  wrap.addEventListener('click', function (e) {
+    if (e.target.closest('[data-fmclose]')) { closeLeadsMap(); return; }
+    if (e.target.closest('[data-fmtoggle]')) { wrap.querySelector('.fm-list').classList.toggle('expanded'); renderFmList(); return; }
+    const item = e.target.closest('.fm-item');
+    if (item) openLead(item.getAttribute('data-id'));
+  });
+  document.body.appendChild(wrap);
+  document.body.style.overflow = 'hidden';
+  fullMap = wrap;
+  requestAnimationFrame(function () { wrap.classList.add('open'); });
+  wrap.querySelector('.fm-close').focus();
+  Promise.all([loadLeaflet().then(loadCluster), fetchMapLeads()])
+    .then(function (r) {
+      if (gen !== fmGen) return;
+      mapLeads = r[1].map(function (l) {
+        const a = allLeads.find(function (x) { return String(x._id) === String(l._id); });
+        if (a && hasGeo(a) && !hasGeo(l)) l.geo = a.geo;
+        return l;
+      });
+      buildFullMap(focusId, gen);
+    })
+    .catch(function () {
+      if (gen !== fmGen || !fullMap) return;
+      fullMap.querySelector('.fm-count').textContent = 'The map could not load. Try again in a moment.';
+      fullMap.querySelector('.fm-list-head').textContent = '';
+    });
+}
+
+function closeLeadsMap(immediate) {
+  fmGen++;
+  if (fmMap) { fmMap.remove(); fmMap = null; }
+  fmCluster = null;
+  fmMarkers = {};
+  const w = fullMap;
+  fullMap = null;
+  document.body.style.overflow = leadPanel ? 'hidden' : '';
+  if (!w) return;
+  w.removeAttribute('id');
+  if (immediate) { w.remove(); return; }
+  w.classList.remove('open');
+  setTimeout(function () { w.remove(); }, 210);
+}
+
+function buildFullMap(focusId, gen) {
+  const box = fullMap.querySelector('.fm-map');
+  fmMap = L.map(box, { worldCopyJump: true, attributionControl: false }).setView([39.5, -98.35], 4);
+  L.control.attribution({ position: isPhoneView() ? 'topright' : 'bottomright' }).addTo(fmMap);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+  }).addTo(fmMap);
+  fmCluster = L.markerClusterGroup({
+    showCoverageOnHover: false,
+    maxClusterRadius: 50,
+    iconCreateFunction: function (c) {
+      const n = c.getChildCount();
+      const s = n < 10 ? 34 : (n < 100 ? 42 : 50);
+      return L.divIcon({ html: '<div class="fm-cluster" style="width:' + s + 'px;height:' + s + 'px">' + n + '</div>', className: '', iconSize: [s, s] });
+    }
+  });
+  fmMap.addLayer(fmCluster);
+  fmMarkers = {};
+  mapLeads.forEach(function (l) { if (hasGeo(l)) addFmMarker(l); });
+  fmAutoFit = Object.keys(fmMarkers).length === 0;
+  fitFullMap(focusId);
+  fmMap.on('moveend', renderFmList);
+  fmMap.on('dragstart', function () { fmAutoFit = false; });
+  setTimeout(function () { if (fmMap) fmMap.invalidateSize(); }, 220);
+  renderFmList();
+  locateMissing(gen);
+}
+
+function addFmMarker(l) {
+  const id = String(l._id);
+  if (fmMarkers[id] || !fmCluster) return;
+  const approx = l.geo.source === 'ip' || !!l.geo.approx;
+  const m = L.marker([l.geo.lat, l.geo.lng], {
+    icon: L.divIcon({ className: '', html: '<div class="fm-pin' + (approx ? ' approx' : '') + '"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }),
+    title: (l.name || 'Lead') + (approx ? ' (approximate area)' : ''),
+    alt: l.name || 'Lead'
+  });
+  m.on('click', function () { openLead(id); });
+  fmMarkers[id] = m;
+  fmCluster.addLayer(m);
+}
+
+function fitFullMap(focusId) {
+  if (!fmMap) return;
+  const pad = { paddingTopLeft: [30, 60], paddingBottomRight: [30, isPhoneView() ? 180 : 30], maxZoom: 13 };
+  const f = focusId && fmMarkers[String(focusId)];
+  if (f) {
+    fmMap.setView(f.getLatLng(), 15, { animate: false });
+    setTimeout(function () {
+      const el = f.getElement && f.getElement();
+      if (el && el.firstChild) el.firstChild.classList.add('hot');
+    }, 120);
+    return;
+  }
+  if (!Object.keys(fmMarkers).length) return;
+  const b = fmCluster.getBounds();
+  if (b.isValid()) fmMap.fitBounds(b, pad);
+}
+
+function fmItemHtml(l, sub) {
+  return '<div class="fm-item" tabindex="0" data-id="' + esc(l._id) + '">' +
+    '<div class="lead-avatar">' + esc((l.name || '?').charAt(0).toUpperCase()) + '</div>' +
+    '<div class="fm-item-txt"><div class="fm-item-name">' + esc(l.name || 'Unknown') + '</div>' +
+    '<div class="fm-item-sub">' + esc(sub) + '</div></div></div>';
+}
+
+function renderFmList() {
+  if (!fullMap || !fmMap) return;
+  const b = fmMap.getBounds();
+  const located = mapLeads.filter(hasGeo);
+  const noLoc = mapLeads.filter(function (l) { return !hasGeo(l); });
+  const inView = located.filter(function (l) { return b.contains([l.geo.lat, l.geo.lng]); });
+  fullMap.querySelector('.fm-count').innerHTML = mapLeads.length
+    ? located.length + ' of ' + mapLeads.length + ' leads mapped' + (noLoc.length ? ' &middot; ' + noLoc.length + ' with no location' : '')
+    : 'No saved leads yet';
+  fullMap.querySelector('.fm-list-head').innerHTML = located.length
+    ? '<strong>' + inView.length + '</strong> in this area' + (isPhoneView() ? (fullMap.querySelector('.fm-list').classList.contains('expanded') ? ' &middot; tap to shrink' : ' &middot; tap to expand') : ' &middot; move the map to update')
+    : 'No pins yet';
+  let h = '';
+  if (!mapLeads.length) {
+    h = '<div class="fm-empty">Leads you save show up here with a pin. Search for businesses or share your lead page to get started.</div>';
+  } else {
+    if (!located.length) h += '<div class="fm-empty">None of your leads have a location yet. Leads from lead search and new form leads with a City/ZIP get a pin automatically.</div>';
+    inView.slice(0, 150).forEach(function (l) {
+      const approx = l.geo.source === 'ip' || !!l.geo.approx;
+      h += fmItemHtml(l, (leadPlace(l) || l.geo.label || '') + (approx ? ' (approx.)' : ''));
+    });
+    if (inView.length > 150) h += '<div class="fm-empty">Zoom in to see the other ' + (inView.length - 150) + '.</div>';
+    if (noLoc.length) {
+      h += '<div class="fm-section">No location on file (' + noLoc.length + ')</div>';
+      noLoc.slice(0, 100).forEach(function (l) { h += fmItemHtml(l, l.phone || l.email || 'No location on file'); });
+    }
+  }
+  fullMap.querySelector('.fm-items').innerHTML = h;
+}
+
+// Places leads that have an address/City-ZIP but no pin yet, one at a time,
+// so the free geocoder is never flooded. Leads it already failed on are skipped.
+function locateMissing(gen) {
+  const todo = mapLeads.filter(function (l) { return !hasGeo(l) && (l.location || l.address) && !l.geoMissAt; }).slice(0, 25);
+  const status = function (t) { if (gen === fmGen && fullMap) fullMap.querySelector('.fm-status').textContent = t; };
+  function next(i) {
+    if (gen !== fmGen) return;
+    if (i >= todo.length) { status(''); return; }
+    const left = todo.length - i;
+    status('Placing ' + left + ' more lead' + (left === 1 ? '' : 's') + ' on the map…');
+    const l = todo[i];
+    fetch(API + '/leads/' + encodeURIComponent(String(l._id)) + '/locate', { method: 'POST', headers: { Authorization: 'Bearer ' + token } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (gen !== fmGen) return;
+        if (d && d.geo) {
+          l.geo = d.geo;
+          const a = allLeads.find(function (x) { return String(x._id) === String(l._id); });
+          if (a) a.geo = d.geo;
+          addFmMarker(l);
+          if (fmAutoFit) fitFullMap();
+          renderFmList();
+        } else {
+          l.geoMissAt = Date.now();
+        }
+      })
+      .catch(function () {})
+      .then(function () { setTimeout(function () { next(i + 1); }, 250); });
+  }
+  next(0);
+}
 document.addEventListener('click', function (e) {
   const card = e.target.closest ? e.target.closest('.lead-card') : null;
   if (!card || e.target.closest('a,button,input')) return;
@@ -1370,6 +1649,8 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && leadPanel) { closeLead(); return; }
+  if (e.key === 'Escape' && fullMap) { closeLeadsMap(); return; }
+  if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('fm-item')) { openLead(e.target.getAttribute('data-id')); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('lead-card')) {
     e.preventDefault();
     openLead(e.target.getAttribute('data-id'));
@@ -1417,7 +1698,10 @@ function renderDashboard(d) {
   <div class="section">
     <div class="section-header">
       <h3>Recent leads</h3>
-      <span style="color:#555;font-size:13px">\${allLeads.length} total</span>
+      <div class="leads-head-right">
+        <span style="color:#555;font-size:13px">\${allLeads.length} total</span>
+        \${allLeads.length ? '<button class="map-open-btn" onclick="openLeadsMap()" title="See every saved lead on a full-screen map">Map view</button>' : ''}
+      </div>
     </div>
     <div class="search-wrap">
       <span class="search-icon">&#128269;</span>
@@ -2513,6 +2797,25 @@ const server = createServer(async (req, res) => {
     return;
   }
 
+  // ── GET /leads/map ──────────────────────────────────────────────────────
+  // Every saved lead for the full-screen map (the dashboard only ships the latest 20).
+  if (req.method === "GET" && url === "/leads/map") {
+    const tok  = req.headers.authorization?.replace("Bearer ", "");
+    const user = await getUserFromToken(tok);
+    if (!user) { res.writeHead(401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Unauthorized" })); return; }
+    try {
+      const database = await getDb();
+      const leads = await database.collection("leads")
+        .find({ businessSlug: user.slug }, { projection: { name: 1, email: 1, phone: 1, website: 1, address: 1, location: 1, message: 1, source: 1, geo: 1, geoMissAt: 1, timestamp: 1 } })
+        .sort({ timestamp: -1 }).limit(2000).toArray();
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ leads }));
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
   // ── POST /leads/:id/locate ──────────────────────────────────────────────
   // Places an older lead on the map from its City/ZIP or address, then caches it.
   if (req.method === "POST" && url.startsWith("/leads/") && url.endsWith("/locate")) {
@@ -2528,7 +2831,8 @@ const server = createServer(async (req, res) => {
       let geo = lead.geo || null;
       if (!geo) {
         geo = await resolveLeadGeo({ location: lead.location, address: lead.address }, null);
-        if (geo) await database.collection("leads").updateOne({ _id: lead._id }, { $set: { geo } });
+        if (geo) await database.collection("leads").updateOne({ _id: lead._id }, { $set: { geo }, $unset: { geoMissAt: "" } });
+        else await database.collection("leads").updateOne({ _id: lead._id }, { $set: { geoMissAt: new Date() } });
       }
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ geo }));

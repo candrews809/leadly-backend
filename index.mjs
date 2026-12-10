@@ -1677,6 +1677,7 @@ function renderDashboard(d) {
     <a href="\${PORTAL}" target="_blank" class="nav-btn">Manage Subscription</a>
     <button class="nav-btn" onclick="window.location.href='/integrations-page'">Integrations</button>
     <button class="logout" onclick="logout()">Sign out</button>
+    <button class="logout" onclick="deleteAccount()">Delete account</button>
   </div>
 </nav>
 <div class="container">
@@ -1769,6 +1770,19 @@ async function upgrade(plan) {
 }
 
 function logout() { localStorage.removeItem('leadly_token'); window.location.href = '/signup-page'; }
+async function deleteAccount() {
+  const typed = prompt('This permanently deletes your Leadly account, your saved leads and your lead page, and cancels any paid plan. Type DELETE to confirm.');
+  if (typed !== 'DELETE') return;
+  const res = await fetch(API + '/account/delete', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirm: 'DELETE' })
+  });
+  if (!res.ok) { alert('Could not delete your account. Please try again or contact tryleadly@gmail.com.'); return; }
+  localStorage.removeItem('leadly_token');
+  alert('Your account has been deleted.');
+  window.location.href = '/signup-page';
+}
 
 async function deleteLead(id, btn) {
   if (!id || id === 'undefined') { toast('Cannot delete — missing lead ID'); return; }
@@ -3142,6 +3156,45 @@ const server = createServer(async (req, res) => {
       res.writeHead(500, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: err.message }));
     }
+    return;
+  }
+
+  // ── POST /account/delete ─────────────────────────────────────────────────
+  // In-app account deletion (required by Apple App Review 5.1.1(v)).
+  // Cancels any Stripe subscriptions, then removes the user, their leads and their page.
+  if (req.method === "POST" && url === "/account/delete") {
+    const token = req.headers.authorization?.replace("Bearer ", "");
+    const user  = await getUserFromToken(token);
+    if (!user) { res.writeHead(401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Unauthorized" })); return; }
+    let body = ""; req.on("data", c => body += c);
+    req.on("end", async () => {
+      try {
+        let confirm = "";
+        try { confirm = JSON.parse(body || "{}").confirm; } catch { /* bad JSON = no confirm */ }
+        if (confirm !== "DELETE") { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Confirmation required" })); return; }
+
+        if (user.stripeCustomerId && STRIPE_SECRET_KEY) {
+          const auth = { Authorization: `Bearer ${STRIPE_SECRET_KEY}` };
+          const list = await fetch(`https://api.stripe.com/v1/subscriptions?customer=${encodeURIComponent(user.stripeCustomerId)}&status=all&limit=100`, { headers: auth }).then(r => r.json());
+          for (const sub of list.data || []) {
+            if (["canceled", "incomplete_expired"].includes(sub.status)) continue;
+            const r = await fetch(`https://api.stripe.com/v1/subscriptions/${sub.id}`, { method: "DELETE", headers: auth });
+            if (!r.ok) throw new Error("Could not cancel subscription");
+          }
+        }
+
+        const database = await getDb();
+        const leads = user.slug ? await database.collection("leads").deleteMany({ businessSlug: user.slug }) : { deletedCount: 0 };
+        if (user.slug) await database.collection("businesses").deleteOne({ slug: user.slug });
+        await database.collection("users").deleteOne({ _id: user._id });
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ success: true, leadsDeleted: leads.deletedCount }));
+      } catch (err) {
+        console.error("Account delete error:", err.message);
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Account deletion failed" }));
+      }
+    });
     return;
   }
 

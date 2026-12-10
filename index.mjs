@@ -2,6 +2,16 @@
 import { createServer } from "http";
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { MongoClient, ObjectId } from "mongodb";
+import { readFile } from "fs/promises";
+import { fileURLToPath } from "url";
+import { dirname, join } from "path";
+
+// ─── Public lead map (useleadly.io/page/leadly-map) ───────────────────────
+// Static files only: public_map.html + public-map/ (OpenStreetMap listings,
+// built by ~/leadly/map/build_public_map.py). No database access.
+const APP_DIR = dirname(fileURLToPath(import.meta.url));
+// Page names customers can never claim (they would collide with these routes).
+const RESERVED_SLUGS = new Set(["leadly-map"]);
 
 // ─── MongoDB ───────────────────────────────────────────────────────────────
 const MONGODB_URI = process.env.MONGODB_URI;
@@ -2620,6 +2630,23 @@ const server = createServer(async (req, res) => {
     return;
   }
 
+  // ── GET /page/leadly-map (public lead map) ─────────────────────────────
+  // Must stay above GET /page/:slug.
+  if (req.method === "GET" && (url === "/page/leadly-map" || url === "/page/leadly-map/" || url.startsWith("/page/leadly-map/"))) {
+    const rest = url.replace(/^\/page\/leadly-map\/?/, "");
+    let file, type, cache;
+    if (rest === "") { file = "public_map.html"; type = "text/html; charset=utf-8"; cache = "public, max-age=60"; }
+    else if (rest === "index.json") { file = "public-map/index.json"; type = "application/json"; cache = "public, max-age=600"; }
+    else if (/^data\/[a-z0-9-]+\.json$/.test(rest)) { file = "public-map/" + rest; type = "application/json"; cache = "public, max-age=3600"; }
+    if (!file) { res.writeHead(404); res.end("Not found"); return; }
+    try {
+      const buf = await readFile(join(APP_DIR, file));
+      res.writeHead(200, { "Content-Type": type, "Cache-Control": cache });
+      res.end(buf);
+    } catch (e) { res.writeHead(404); res.end("Not found"); }
+    return;
+  }
+
   // ── GET /page/:slug ─────────────────────────────────────────────────────
   if (req.method === "GET" && req.url.startsWith("/page/")) {
     const slug = req.url.replace("/page/", "").split("?")[0];
@@ -2715,7 +2742,7 @@ const server = createServer(async (req, res) => {
         const database = await getDb();
         let slug = generateSlug(businessName) || "my-business";
         const clash = await database.collection("users").findOne({ slug, email: { $ne: user.email } });
-        if (clash) slug = slug + "-" + Math.random().toString(36).slice(2, 6);
+        if (clash || RESERVED_SLUGS.has(slug)) slug = slug + "-" + Math.random().toString(36).slice(2, 6);
 
         await database.collection("users").updateOne(
           { email: user.email },

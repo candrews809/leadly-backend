@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leadly Lead Map: find local businesses to call</title>
+<meta name="description" content="Browse thousands of local businesses on a map, with public phone numbers and websites. Pick an area and start calling. Free from Leadly.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<style>
+  :root { --bg:#080808; --panel:#111311; --line:#262926; --text:#f2f0ea; --muted:#9a9d97; --green:#00e87a; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font:14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); display:flex; }
+  #side { width:360px; min-width:360px; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  header { padding:16px 16px 10px; border-bottom:1px solid var(--line); }
+  .brand { font-weight:800; font-size:20px; color:var(--text); text-decoration:none; } .brand span { color:var(--green); }
+  h1 { font-size:16px; margin:6px 0 4px; font-weight:600; }
+  .sub { color:var(--muted); font-size:12.5px; margin:0 0 10px; }
+  .cta { display:block; text-align:center; background:var(--green); color:#080808; font-weight:700; padding:10px; border-radius:8px; text-decoration:none; }
+  .cta:hover { filter:brightness(1.08); }
+  .filters { padding:10px 16px; display:grid; gap:6px; border-bottom:1px solid var(--line); }
+  .filters input, .filters select { width:100%; padding:8px; background:#0b0c0b; color:var(--text); border:1px solid var(--line); border-radius:6px; font-size:13px; }
+  #status { color:var(--muted); font-size:12px; padding:6px 16px; border-bottom:1px solid var(--line); }
+  #list { overflow:auto; flex:1; }
+  .item { padding:9px 16px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .item:hover { background:#181b18; } .item b { display:block; } .item small { color:var(--muted); }
+  .ph { color:var(--green); }
+  footer { padding:8px 16px; font-size:11px; color:var(--muted); border-top:1px solid var(--line); }
+  footer a { color:var(--muted); }
+  #map { flex:1; }
+  .pop h3 { margin:0 0 4px; font-size:15px; } .pop .k { color:#777; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  .pop div { margin:2px 0; } .pop .note { color:#666; font-size:12px; margin-top:6px; }
+  .pop .go { display:inline-block; margin-top:8px; background:#00e87a; color:#080808 !important; padding:6px 10px; border-radius:6px; font-weight:700; text-decoration:none; }
+  .cmark { background:var(--green); color:#080808; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:12px; border:2px solid #080808; box-shadow:0 0 0 3px rgba(0,232,122,.25); }
+  @media (max-width: 760px) {
+    body { flex-direction:column; }
+    #side { width:100%; min-width:0; height:46vh; border-right:0; border-bottom:1px solid var(--line); order:2; }
+    #map { height:54vh; flex:none; order:1; }
+  }
+</style>
+</head>
+<body>
+<aside id="side">
+  <header>
+    <a class="brand" href="https://useleadly.io/">Lead<span>ly</span></a>
+    <h1>Lead Map</h1>
+    <p class="sub">Local businesses with public phone numbers and websites. Pick a country, zoom to an area and start calling.</p>
+    <a class="cta" id="cta" href="https://useleadly.io/signup-page">Get your free Leadly page</a>
+  </header>
+  <div class="filters">
+    <select id="fCountry"><option value="">Choose a country…</option></select>
+    <input id="q" placeholder="Search business, category or town…" disabled>
+    <select id="fCat" disabled><option value="">All categories</option></select>
+    <select id="fPhone" disabled><option value="">Phone: any</option><option value="yes">Has a phone number</option></select>
+  </div>
+  <div id="status">Loading…</div>
+  <div id="list"></div>
+  <footer>Business listings &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, available under the ODbL. Updated <span id="upd"></span>.</footer>
+</aside>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const BASE = "/page/leadly-map/";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = u => { u = String(u || "").trim(); if (!u) return ""; if (!/^https?:\/\//i.test(u)) u = "https://" + u; return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : ""; };
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return u; } };
+const $ = id => document.getElementById(id);
+
+const map = L.map("map", { preferCanvas: true, worldCopyJump: true, minZoom: 2 }).setView([30, 0], 2);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
+const overview = L.layerGroup().addTo(map);
+const cluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 45 });
+map.addLayer(cluster);
+
+let INDEX = null, ROWS = [], current = "";
+const cache = new Map();
+
+function popup(r) {
+  const [name, cat, city, region, , , phone, web] = r, w = safeUrl(web);
+  return `<div class="pop"><h3>${esc(name)}</h3>
+    <div class="k">${esc(cat || "Business")}</div>
+    <div>${esc([city, region].filter(Boolean).join(", ") || current)}</div>
+    ${phone ? `<div>Phone: <a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a></div>` : ""}
+    ${w ? `<div>Website: <a href="${esc(w)}" target="_blank" rel="noopener nofollow">${esc(host(w))}</a></div>` : ""}
+    <div class="note">Public listing. Ask for the owner or manager.</div>
+    <a class="go" href="https://useleadly.io/signup-page">Capture leads like this with Leadly</a></div>`;
+}
+
+function showOverview() {
+  overview.clearLayers();
+  INDEX.countries.forEach(c => {
+    const size = Math.max(34, Math.min(64, 18 + Math.log10(c.count) * 12));
+    L.marker(c.center, { icon: L.divIcon({ className: "", html: `<div class="cmark" style="width:${size}px;height:${size}px">${c.count >= 1000 ? Math.round(c.count / 100) / 10 + "k" : c.count}</div>`, iconSize: [size, size] }), title: `${c.name}: ${c.count.toLocaleString()} businesses` })
+      .on("click", () => { $("fCountry").value = c.name; loadCountry(c.name); }).addTo(overview);
+  });
+}
+
+async function loadCountry(name) {
+  current = name;
+  cluster.clearLayers(); ROWS = [];
+  ["q", "fCat", "fPhone"].forEach(id => $(id).disabled = !name);
+  if (!name) { overview.addTo(map); map.setView([30, 0], 2); $("list").innerHTML = ""; setStatus(); return; }
+  const c = INDEX.countries.find(x => x.name === name); if (!c) return;
+  $("status").textContent = `Loading ${name}…`;
+  try {
+    let d = cache.get(c.file);
+    if (!d) { const r = await fetch(BASE + "data/" + c.file); if (!r.ok) throw new Error(r.status); d = await r.json(); cache.set(c.file, d); }
+    if (current !== name) return;   // the visitor switched country while this was loading
+    ROWS = d.rows.map(r => ({ r, t: [r[0], r[1], r[2], r[3]].join(" ").toLowerCase(),
+      m: L.circleMarker([r[4], r[5]], { radius: 6, color: "#080808", weight: 1, fillColor: "#00e87a", fillOpacity: .9 }).bindPopup(() => popup(r), { maxWidth: 300 }) }));
+    const cat = $("fCat"); cat.length = 1;
+    [...new Set(d.rows.map(r => r[1]).filter(Boolean))].sort().forEach(v => cat.add(new Option(v, v)));
+    map.removeLayer(overview);
+    map.fitBounds(c.bbox, { padding: [20, 20], maxZoom: 9 });
+    render();
+  } catch (e) { $("status").textContent = `Could not load ${name}. Please try again.`; }
+}
+
+// Filters change -> rebuild the pins. Map moves -> only the list changes (rebuilding pins
+// mid-zoom would swap out the marker a list click is zooming to).
+let LAST = [], VIEW = [];
+function render() {
+  const q = $("q").value.trim().toLowerCase(), cat = $("fCat").value, ph = $("fPhone").value;
+  LAST = ROWS.filter(x => (!q || x.t.includes(q)) && (!cat || x.r[1] === cat) && (ph !== "yes" || x.r[6]));
+  cluster.clearLayers(); cluster.addLayers(LAST.map(x => x.m));
+  renderList();
+}
+function renderList() {
+  const b = map.getBounds();
+  VIEW = LAST.filter(x => b.contains(x.m.getLatLng()));
+  $("status").textContent = `${LAST.length.toLocaleString()} businesses in ${current} · ${VIEW.length.toLocaleString()} in view`;
+  $("list").innerHTML = VIEW.slice(0, 300).map((x, i) => `<div class="item" data-i="${i}"><b>${esc(x.r[0])}</b><small>${esc(x.r[1] || "Business")} · ${esc([x.r[2], x.r[3]].filter(Boolean).join(", ") || current)}${x.r[6] ? ' · <span class="ph">phone</span>' : ""}</small></div>`).join("")
+    + (VIEW.length > 300 ? `<div class="item"><small>Showing 300 of ${VIEW.length.toLocaleString()} in view. Zoom in or search to narrow it down.</small></div>` : "")
+    + (!VIEW.length && LAST.length ? `<div class="item"><small>Nothing in this view. Zoom out or move the map.</small></div>` : "");
+}
+function setStatus() { $("status").textContent = `${INDEX.total.toLocaleString()} businesses in ${INDEX.countries.length} countries. Click a country to explore.`; }
+
+$("list").addEventListener("click", e => {
+  const it = e.target.closest(".item[data-i]"); if (!it) return;
+  const x = VIEW[+it.dataset.i]; if (!x) return;
+  holdList = true;   // keep the list in place while we zoom to the pin
+  // Open a standalone popup at the business's spot. This works whether the pin is alone,
+  // clustered, or stacked with others at the same address (where cluster callbacks never fire).
+  const ll = x.m.getLatLng();
+  map.closePopup();
+  map.once("moveend", () => {
+    L.popup({ maxWidth: 300 }).setLatLng(ll).setContent(popup(x.r)).openOn(map);
+    setTimeout(() => { holdList = false; renderList(); }, 300);
+  });
+  map.setView(ll, Math.max(map.getZoom(), 16));
+  // setView to the same view fires no moveend; nudge so the handler always runs
+  if (map.getCenter().distanceTo(ll) < 1) map.fire("moveend");
+});
+let holdList = false;
+let t = null;
+$("q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(render, 250); });
+$("fCat").addEventListener("change", render);
+$("fPhone").addEventListener("change", render);
+$("fCountry").addEventListener("change", e => loadCountry(e.target.value));
+let mv = null;
+map.on("moveend", () => { if (current && !holdList) { clearTimeout(mv); mv = setTimeout(renderList, 150); } });
+
+fetch(BASE + "index.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(ix => {
+  INDEX = ix;
+  $("upd").textContent = ix.updated;
+  ix.countries.slice().sort((a, b) => a.name.localeCompare(b.name)).forEach(c => $("fCountry").add(new Option(`${c.name} (${c.count.toLocaleString()})`, c.name)));
+  showOverview(); setStatus();
+}).catch(() => { $("status").textContent = "The map data could not load. Please refresh."; });
+</script>
+</body>
+</html>

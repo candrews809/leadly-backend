@@ -3091,6 +3091,13 @@ const server = createServer(async (req, res) => {
           authUser = await getUserFromToken(authTok);
           if (authUser?.slug) lead.businessSlug = authUser.slug;
         }
+        // "Add lead" on the public map is only for signed-in users saving to their own list
+        const fromMap = lead.source === "public_map";
+        if (fromMap && !authUser) {
+          res.writeHead(401, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Unauthorized" }));
+          return;
+        }
         // Leads added from Places search arrive with the business's real coordinates
         if (authUser && Number.isFinite(sentLat) && Number.isFinite(sentLng) &&
             Math.abs(sentLat) <= 90 && Math.abs(sentLng) <= 180 && !(sentLat === 0 && sentLng === 0)) {
@@ -3141,8 +3148,11 @@ const server = createServer(async (req, res) => {
             }
           });
         }
-        const notifyTo = owner?.email || NOTIFY_EMAIL;
-        sendLeadEmail(lead, notifyTo).catch(console.error);
+        // No "new lead" email for businesses the user added to their own list from the map
+        if (!fromMap) {
+          const notifyTo = owner?.email || NOTIFY_EMAIL;
+          sendLeadEmail(lead, notifyTo).catch(console.error);
+        }
         if (owner?.webhooks) {
           Object.values(owner.webhooks).forEach(hookUrl => {
             if (hookUrl) fireWebhook(hookUrl, lead).catch(console.error);

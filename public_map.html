@@ -33,6 +33,11 @@
   .pop h3 { margin:0 0 4px; font-size:15px; } .pop .k { color:#777; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
   .pop div { margin:2px 0; } .pop .note { color:#666; font-size:12px; margin-top:6px; }
   .pop .go { display:inline-block; margin-top:8px; background:#00e87a; color:#080808 !important; padding:6px 10px; border-radius:6px; font-weight:700; text-decoration:none; }
+  .pop button.go { border:0; font:inherit; font-weight:700; cursor:pointer; }
+  .pop button.go:disabled { opacity:.6; cursor:default; }
+  .pop .done { display:inline-block; margin-top:8px; color:#0a8f4c; font-weight:700; }
+  .pop .done a { color:#0a8f4c; }
+  .pop .err { color:#b3261e; font-size:12px; margin-top:6px; }
   .cmark { background:var(--green); color:#080808; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:12px; border:2px solid #080808; box-shadow:0 0 0 3px rgba(0,232,122,.25); }
   #closeMap { position:fixed; top:12px; right:12px; z-index:2000; display:flex; align-items:center; gap:6px; height:40px; padding:0 14px 0 12px; background:rgba(17,19,17,.92); color:var(--text); border:1px solid var(--line); border-radius:20px; font:600 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.45); }
   #closeMap .x { font-size:22px; line-height:1; margin-top:-2px; }
@@ -71,11 +76,71 @@
 // A stale token is handled by the dashboard itself, which sends a 401 back to /signup-page.
 const SIGNED_IN = (() => { try { return !!localStorage.getItem("leadly_token"); } catch (e) { return false; } })();
 const DASH_URL = "https://useleadly.io/dashboard-page";
+const API = "https://leadly-backend-tgbl.onrender.com";
 if (SIGNED_IN) {
   const cta = document.getElementById("cta");
   cta.textContent = "Open your dashboard";
   cta.href = DASH_URL;
 }
+
+// ── Add lead (signed-in only) ─────────────────────────────────────────────
+// Rows already in the user's leads are marked "Added" so a second click can't duplicate them.
+const normName = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+const digits = s => String(s || "").replace(/\D/g, "").slice(-10);
+const ADDED = new Set();
+let SESSION_OK = SIGNED_IN;          // false once the server rejects the saved login
+function keysFor(name, lat, lng, phone) {
+  const ks = [];
+  if (Number.isFinite(lat) && Number.isFinite(lng)) ks.push("g:" + normName(name) + "@" + lat.toFixed(3) + "," + lng.toFixed(3));
+  if (digits(phone).length >= 7) ks.push("p:" + normName(name) + "#" + digits(phone));
+  return ks;
+}
+const rowKeys = r => keysFor(r[0], r[4], r[5], r[6]);
+const isAdded = r => rowKeys(r).some(k => ADDED.has(k));
+const ROWREF = new Map();            // popup button id -> row
+let rowSeq = 0;
+const token = () => { try { return localStorage.getItem("leadly_token") || ""; } catch (e) { return ""; } };
+if (SIGNED_IN) {
+  fetch(API + "/leads/map", { headers: { Authorization: "Bearer " + token() } })
+    .then(r => { if (r.status === 401) { SESSION_OK = false; return null; } return r.ok ? r.json() : null; })
+    .then(d => { (d?.leads || []).forEach(l => keysFor(l.name, l.geo?.lat, l.geo?.lng, l.phone).forEach(k => ADDED.add(k))); })
+    .catch(() => {});
+}
+function addLeadHtml(r) {
+  if (!SESSION_OK) return `<a class="go" href="${DASH_URL}">Sign in again to add leads</a>`;
+  if (isAdded(r)) return `<span class="done">Added ✓ · <a href="${DASH_URL}">View</a></span>`;
+  const id = "al" + (++rowSeq); ROWREF.set(id, r);
+  return `<button type="button" class="go addlead" data-id="${id}">Add lead</button>`;
+}
+async function addLead(btn) {
+  const r = ROWREF.get(btn.dataset.id); if (!r || btn.disabled) return;
+  const [name, cat, city, region, lat, lng, phone, web] = r;
+  const pop = btn.closest(".pop");
+  pop.querySelector(".err")?.remove();
+  btn.disabled = true; btn.textContent = "Adding…";
+  const fail = msg => { btn.disabled = false; btn.textContent = "Add lead"; btn.insertAdjacentHTML("afterend", `<div class="err">${msg}</div>`); };
+  try {
+    const res = await fetch(API + "/leads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token() },
+      body: JSON.stringify({
+        name, email: "", phone: phone || "", website: safeUrl(web),
+        address: [city, region, current].filter(Boolean).join(", "),
+        lat, lng, message: "Added from the Leadly map" + (cat ? " · " + cat : ""), source: "public_map"
+      })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 401) { SESSION_OK = false; btn.outerHTML = addLeadHtml(r); return; }
+    if (res.status === 402) {
+      return fail(d.trialExpired ? `Your trial has ended. <a href="${DASH_URL}">Upgrade</a> to add more leads.`
+        : `Monthly limit reached (${esc(d.used)}/${esc(d.cap)}). <a href="${DASH_URL}">Upgrade</a> to add more.`);
+    }
+    if (!res.ok || d.error) return fail("Could not add this lead. Please try again.");
+    rowKeys(r).forEach(k => ADDED.add(k));
+    btn.outerHTML = `<span class="done">Added ✓ · <a href="${DASH_URL}">View</a></span>`;
+  } catch (e) { fail("Could not reach Leadly. Check your connection and try again."); }
+}
+document.addEventListener("click", e => { const b = e.target.closest("button.addlead"); if (b) addLead(b); });
 document.getElementById("closeMap").addEventListener("click", () => {
   const home = "https://useleadly.io/";
   let sameSite = false;
@@ -120,7 +185,7 @@ function popup(r) {
     ${w ? `<div>Website: <a href="${esc(w)}" target="_blank" rel="noopener nofollow">${esc(host(w))}</a></div>` : ""}
     <div class="note">Public listing. Ask for the owner or manager.</div>
     ${SIGNED_IN
-      ? `<a class="go" href="${DASH_URL}">Open your dashboard</a>`
+      ? addLeadHtml(r)
       : `<a class="go" href="https://useleadly.io/signup-page">Capture leads like this with Leadly</a>`}</div>`;
 }
 

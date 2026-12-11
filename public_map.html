@@ -67,6 +67,15 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
+// Signed-in visitors (dashboard login token in this browser) get "Open your dashboard" instead of sign-up.
+// A stale token is handled by the dashboard itself, which sends a 401 back to /signup-page.
+const SIGNED_IN = (() => { try { return !!localStorage.getItem("leadly_token"); } catch (e) { return false; } })();
+const DASH_URL = "https://useleadly.io/dashboard-page";
+if (SIGNED_IN) {
+  const cta = document.getElementById("cta");
+  cta.textContent = "Open your dashboard";
+  cta.href = DASH_URL;
+}
 document.getElementById("closeMap").addEventListener("click", () => {
   const home = "https://useleadly.io/";
   let sameSite = false;
@@ -110,7 +119,9 @@ function popup(r) {
     ${phone ? `<div>Phone: <a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a></div>` : ""}
     ${w ? `<div>Website: <a href="${esc(w)}" target="_blank" rel="noopener nofollow">${esc(host(w))}</a></div>` : ""}
     <div class="note">Public listing. Ask for the owner or manager.</div>
-    <a class="go" href="https://useleadly.io/signup-page">Capture leads like this with Leadly</a></div>`;
+    ${SIGNED_IN
+      ? `<a class="go" href="${DASH_URL}">Open your dashboard</a>`
+      : `<a class="go" href="https://useleadly.io/signup-page">Capture leads like this with Leadly</a>`}</div>`;
 }
 
 function showOverview() {

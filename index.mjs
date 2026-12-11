@@ -1076,8 +1076,10 @@ nav{position:sticky;top:0;z-index:100;background:rgba(10,10,12,0.86);backdrop-fi
 .ld-map .leaflet-control-attribution{font-size:9px;background:rgba(8,8,8,0.75);color:#777}
 .ld-map .leaflet-control-attribution a{color:#999}
 .ld-map .leaflet-bar a{background:#1a1a1a;color:#ddd;border-bottom-color:#2a2a2a}
-.map-open-btn{display:inline-flex;align-items:center;gap:6px;background:rgba(0,232,122,0.1);color:#00e87a;border:1px solid rgba(0,232,122,0.3);padding:7px 12px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;font-family:'Inter',sans-serif}
-.map-open-btn:hover{background:rgba(0,232,122,0.18)}
+.map-open-btn{display:inline-flex;align-items:center;gap:7px;background:#00e87a;color:#04130b;border:1px solid #00e87a;padding:9px 16px;border-radius:9px;font-weight:700;font-size:14px;cursor:pointer;font-family:'Inter',sans-serif;box-shadow:0 0 0 3px rgba(0,232,122,0.18),0 4px 14px rgba(0,232,122,0.25);text-decoration:none;white-space:nowrap}
+.map-open-btn:hover{background:#2bf393;box-shadow:0 0 0 4px rgba(0,232,122,0.28),0 6px 18px rgba(0,232,122,0.35)}
+.map-all-btn{display:inline-flex;align-items:center;gap:7px;background:transparent;color:#00e87a;border:1.5px solid #00e87a;padding:8px 14px;border-radius:9px;font-weight:700;font-size:14px;cursor:pointer;font-family:'Inter',sans-serif;text-decoration:none;white-space:nowrap}
+.map-all-btn:hover{background:rgba(0,232,122,0.12)}
 .leads-head-right{display:flex;align-items:center;gap:12px}
 .ld-map-wrap{position:relative}
 .ld-map.leaflet-container{cursor:zoom-in}
@@ -1710,7 +1712,8 @@ function renderDashboard(d) {
       <h3>Recent leads</h3>
       <div class="leads-head-right">
         <span style="color:#555;font-size:13px">\${allLeads.length} total</span>
-        \${allLeads.length ? '<button class="map-open-btn" onclick="openLeadsMap()" title="See every saved lead on a full-screen map">Map view</button>' : ''}
+        \${allLeads.length ? '<button class="map-open-btn" onclick="openLeadsMap()" title="See your saved leads on a full-screen map">&#128205; Map view</button>' : ''}
+        <a class="map-all-btn" href="/page/leadly-map" target="_blank" rel="noopener" title="Search every business on the Leadly map, not just your own leads">&#127758; Browse all leads</a>
       </div>
     </div>
     <div class="search-wrap">
@@ -2386,6 +2389,11 @@ const server = createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(200); res.end(); return; }
 
   const url = req.url.split("?")[0];
+
+  // Private app pages: keep them out of Google results.
+  if (["/dashboard-page", "/onboarding-page", "/integrations-page"].includes(url)) {
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  }
 
 
   // ── POST /api/conversion-pixel ──────────────────────────────────────────

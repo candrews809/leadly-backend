@@ -2,6 +2,10 @@
 import { createServer } from "http";
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { MongoClient, ObjectId } from "mongodb";
+import {
+  PLAY_PACKAGE, getSubscription, acknowledgeSubscription, cancelSubscription,
+  entitlement, userUpdateFromPlay, canBuyInApp, parseRtdn, playAccountIdFor,
+} from "./googleplay.mjs";
 
 // ─── MongoDB ───────────────────────────────────────────────────────────────
 const MONGODB_URI = process.env.MONGODB_URI;
@@ -1141,6 +1145,130 @@ const PORTAL = 'https://billing.stripe.com/p/login/eVq6oHaEUd3i27GaGd67S00';
 let token = localStorage.getItem('leadly_token');
 let allLeads = [];
 
+// ── Native app mode ──────────────────────────────────────────────────────
+// Inside the Android app, plans are bought with Google Play Billing (never
+// Stripe). Inside the iOS app (not live yet) no purchase or upgrade link shows.
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const PLATFORM = NATIVE && window.Capacitor.getPlatform ? window.Capacitor.getPlatform() : 'web';
+const IN_APP_BILLING = PLATFORM === 'android';
+const PLAY_PRODUCT_IDS = ['leadly_pro', 'leadly_agency'];
+let _iap = null;
+function iap() {
+  if (_iap) return _iap;
+  const C = window.Capacitor || {};
+  _iap = (C.Plugins && C.Plugins.NativePurchases) || (C.registerPlugin ? C.registerPlugin('NativePurchases') : null);
+  return _iap;
+}
+function playPlanLabel(p) {
+  const tier = p.planIdentifier === 'leadly_agency' ? 'Agency' : 'Pro';
+  const cadence = String(p.identifier || '').indexOf('year') >= 0 ? 'per year' : 'per month';
+  return tier + ' · ' + (p.priceString || '') + ' ' + cadence;
+}
+function closePlaySheet() { const s = document.getElementById('play-sheet'); if (s) s.remove(); }
+async function openPlaySheet() {
+  const plugin = iap();
+  if (!plugin) { toast('In-app purchases are not available on this device.'); return; }
+  let products = [];
+  try {
+    const r = await plugin.getProducts({ productIdentifiers: PLAY_PRODUCT_IDS, productType: 'subs' });
+    products = (r && r.products) || [];
+  } catch (e) { toast('Could not reach Google Play. Please try again.'); return; }
+  // one button per product + base plan (Play can list several offers per plan)
+  const seen = {};
+  products = products.filter(function (p) { const k = p.planIdentifier + '/' + p.identifier; if (seen[k]) return false; seen[k] = 1; return true; });
+  products.sort(function (a, b) { return PLAY_PRODUCT_IDS.indexOf(a.planIdentifier) - PLAY_PRODUCT_IDS.indexOf(b.planIdentifier) || (a.price || 0) - (b.price || 0); });
+  if (!products.length) { toast('Plans are not available yet. Please try again later.'); return; }
+  closePlaySheet();
+  const sheet = document.createElement('div');
+  sheet.id = 'play-sheet';
+  sheet.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.6);display:flex;align-items:flex-end;justify-content:center';
+  const panel = document.createElement('div');
+  panel.style.cssText = 'background:#0b1220;color:#fff;width:100%;max-width:480px;border-radius:16px 16px 0 0;padding:20px;box-sizing:border-box';
+  const h = document.createElement('h3'); h.textContent = 'Choose your plan'; h.style.margin = '0 0 14px';
+  panel.appendChild(h);
+  products.forEach(function (p) {
+    const b = document.createElement('button');
+    b.className = 'upgrade-btn';
+    b.style.cssText = 'display:block;width:100%;margin:0 0 10px;padding:14px';
+    b.textContent = playPlanLabel(p);
+    b.onclick = function () { buyPlay(p); };
+    panel.appendChild(b);
+  });
+  const note = document.createElement('div');
+  note.textContent = 'Billed by Google Play. Cancel anytime in Google Play subscriptions.';
+  note.style.cssText = 'font-size:12px;opacity:0.7;margin:4px 0 12px';
+  panel.appendChild(note);
+  const cancel = document.createElement('button');
+  cancel.className = 'nav-btn'; cancel.textContent = 'Not now';
+  cancel.style.cssText = 'display:block;width:100%;padding:12px';
+  cancel.onclick = closePlaySheet;
+  panel.appendChild(cancel);
+  sheet.appendChild(panel);
+  sheet.onclick = function (e) { if (e.target === sheet) closePlaySheet(); };
+  document.body.appendChild(sheet);
+}
+async function buyPlay(p) {
+  closePlaySheet();
+  const d = window._dash || {};
+  let tx;
+  try {
+    tx = await iap().purchaseProduct({
+      productIdentifier: p.planIdentifier,
+      planIdentifier: p.identifier,
+      offerToken: p.offerToken,
+      productType: 'subs',
+      appAccountToken: d.playAccountId,
+      autoAcknowledgePurchases: false // the server acknowledges after it verifies
+    });
+  } catch (e) {
+    const msg = String((e && (e.message || e.code)) || '');
+    if (!/cancel/i.test(msg)) toast('Purchase did not go through. You were not charged.');
+    return;
+  }
+  const purchaseToken = tx && tx.purchaseToken;
+  if (!purchaseToken) { toast('Purchase did not finish.'); return; }
+  await confirmPlayPurchase(purchaseToken, true);
+}
+async function confirmPlayPurchase(purchaseToken, loud) {
+  if (loud) toast('Confirming your purchase...');
+  for (let i = 0; i < 3; i++) {
+    try {
+      const res = await fetch(API + '/iap/google/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ purchaseToken: purchaseToken })
+      });
+      const j = await res.json().catch(function () { return {}; });
+      if (res.ok) { toast('You are on ' + String(j.plan || '').toUpperCase() + '.'); setTimeout(function () { location.reload(); }, 1200); return true; }
+      if (res.status >= 400 && res.status < 500 && res.status !== 401) {
+        if (loud) alert(j.message || 'This purchase could not be linked to your account. Contact tryleadly@gmail.com.');
+        return false;
+      }
+    } catch (e) { /* network: retry */ }
+    await new Promise(function (r) { setTimeout(r, 1500 * (i + 1)); });
+  }
+  if (loud) toast('Payment received. Your plan will update shortly.');
+  return false;
+}
+// Picks up a purchase that finished in Play but never reached our server
+// (app closed mid-purchase, no signal). Quiet: no alerts.
+async function restorePlayPurchases(d) {
+  if (!IN_APP_BILLING || !iap() || d.plan !== 'free') return;
+  try {
+    const r = await iap().getPurchases({ productType: 'subs', appAccountToken: d.playAccountId });
+    const list = (r && r.purchases) || [];
+    for (const p of list) {
+      if (p.purchaseToken && PLAY_PRODUCT_IDS.indexOf(p.productIdentifier) >= 0) {
+        if (await confirmPlayPurchase(p.purchaseToken, false)) return;
+      }
+    }
+  } catch (e) { /* nothing to restore */ }
+}
+async function managePlaySubscription() {
+  try { await iap().manageSubscriptions(); }
+  catch (e) { window.open('https://play.google.com/store/account/subscriptions?package=io.useleadly.app', '_blank'); }
+}
+
 function toast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg; el.classList.add('show');
@@ -1153,10 +1281,12 @@ async function init() {
   if (res.status === 401) { localStorage.removeItem('leadly_token'); window.location.href = '/signup-page'; return; }
   const d = await res.json();
   if (d.onboarded === false) { window.location.href = '/onboarding-page'; return; }
+  window._dash = d;
   allLeads = d.leads || [];
   window._stats = { total: d.leadCount ?? 0, month: d.leadsThisMonth ?? 0, cap: d.cap ?? 50 };
   renderDashboard(d);
   renderStats();
+  restorePlayPurchases(d);
   if (d.trialLocked) {
     showTrialLock();
   } else if (d.trialEndsAt) {
@@ -1673,8 +1803,9 @@ function renderDashboard(d) {
   </div>
   <div class="nav-right">
     \${d.trialEndsAt ? \`<span id="trial-countdown" class="trial-countdown"></span>\` : ''}
-    \${d.plan === 'free' ? \`<button class="upgrade-btn" onclick="upgrade()">Upgrade</button>\` : ''}
-    <a href="\${PORTAL}" target="_blank" class="nav-btn">Manage Subscription</a>
+    \${d.plan === 'free' && (!NATIVE || IN_APP_BILLING) ? \`<button class="upgrade-btn" onclick="upgrade()">Upgrade</button>\` : ''}
+    \${!NATIVE ? \`<a href="\${PORTAL}" target="_blank" class="nav-btn">Manage Subscription</a>\` : ''}
+    \${IN_APP_BILLING && d.billingSource === 'google_play' ? '<button class="nav-btn" onclick="managePlaySubscription()">Manage Subscription</button>' : ''}
     <button class="nav-btn" onclick="window.location.href='/integrations-page'">Integrations</button>
     <button class="logout" onclick="logout()">Sign out</button>
     <button class="logout" onclick="deleteAccount()">Delete account</button>
@@ -1683,6 +1814,7 @@ function renderDashboard(d) {
 <div class="container">
   <div class="welcome">Welcome back, \${d.name}</div>
   <div class="subtitle">\${d.businessName}<span class="plan-badge">\${(d.plan||'free').toUpperCase()}</span></div>
+  \${NATIVE && d.plan !== 'free' && d.billingSource !== 'google_play' ? '<div class="subtitle" style="font-size:12px;opacity:0.7">Your plan is billed through your Leadly web account.</div>' : ''}
 
   <div class="stats" id="stats-row"></div>
 
@@ -1757,6 +1889,10 @@ async function saveWebhook() {
 }
 
 async function upgrade(plan) {
+  // In the Android app, plans are bought through Google Play only.
+  if (IN_APP_BILLING) { openPlaySheet(); return; }
+  // In the iOS app there is no purchase path yet, and no link out to the website.
+  if (NATIVE) { toast('Plan changes are not available in this app yet.'); return; }
   // No specific plan passed in -> let the person choose on the pricing page
   // rather than silently picking one for them.
   if (!plan) { window.location.href = 'https://useleadly.io/#pricing'; return; }
@@ -2383,6 +2519,54 @@ function isTrialLocked(user) {
   return new Date(user.trialEndsAt).getTime() < Date.now();
 }
 
+// ─── Google Play subscription sync ─────────────────────────────────────────
+// Re-check one Play purchase token with Google and write the result to the
+// Leadly account it belongs to. Google is the source of truth, never the app.
+// opts.user: the signed-in account (verify endpoint); otherwise found by token.
+// opts.requireAccountId: the purchase must carry this account's obfuscated id.
+async function syncPlayToken(database, purchaseToken, opts = {}) {
+  const users = database.collection("users");
+  const sub = await getSubscription(purchaseToken);
+  const ent = entitlement(sub);
+  if (!ent.plan) return { ok: false, status: 400, reason: "unknown_product" };
+
+  let user = opts.user || null;
+  if (!user) {
+    const tokens = [purchaseToken, ent.linkedPurchaseToken].filter(Boolean);
+    user = await users.findOne({ "googlePlay.purchaseToken": { $in: tokens } });
+    if (!user && ent.accountId && ObjectId.isValid(ent.accountId)) {
+      user = await users.findOne({ _id: new ObjectId(ent.accountId) });
+    }
+  }
+  if (!user) return { ok: false, status: 404, reason: "no_user" };
+
+  if (opts.requireAccountId && !ent.accountId) return { ok: false, status: 403, reason: "account_mismatch" };
+  if (ent.accountId && ent.accountId !== playAccountIdFor(user)) return { ok: false, status: 403, reason: "account_mismatch" };
+
+  // A Stripe payer is never touched by Play events; a lapsed Play sub only
+  // downgrades an account that Play is still billing.
+  const mayApply = user.billingSource === "google_play" || (ent.active && canBuyInApp(user));
+  if (!mayApply) return { ok: false, status: 409, reason: "billed_elsewhere" };
+
+  // one Play purchase can never unlock two accounts
+  const other = await users.findOne({ "googlePlay.purchaseToken": purchaseToken, _id: { $ne: user._id } });
+  if (other) return { ok: false, status: 409, reason: "token_in_use" };
+
+  await users.updateOne({ _id: user._id }, { $set: userUpdateFromPlay(ent, purchaseToken) });
+  // acknowledge only AFTER the plan is granted (Play refunds unacknowledged buys after 3 days)
+  if (ent.active && !ent.acknowledged) await acknowledgeSubscription(ent.productId, purchaseToken);
+  console.log("Play sync " + ent.state + " -> " + (ent.active ? ent.plan : "free") + (ent.test ? " (test)" : ""));
+  return { ok: true, ent, userId: user._id };
+}
+
+const PLAY_ERRORS = {
+  unknown_product:  "That purchase is not a Leadly plan.",
+  account_mismatch: "This purchase belongs to a different Leadly account.",
+  billed_elsewhere: "Your plan is billed through your Leadly web account, so no purchase is needed here.",
+  token_in_use:     "This purchase is already linked to another Leadly account.",
+  not_active:       "That subscription is not active.",
+};
+
 const server = createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -2553,8 +2737,11 @@ const server = createServer(async (req, res) => {
 
         const setPlan = async (query, plan, interval) => {
           if (!query) return;
+          // accounts billed by Google Play are never downgraded by a Stripe event
+          if (plan === "free") query = { ...query, billingSource: { $ne: "google_play" } };
           const setFields = { plan, planUpdatedAt: new Date() };
           if (interval) setFields.billingInterval = interval; // "monthly" | "yearly", display only
+          if (plan !== "free") setFields.billingSource = "stripe";
           const r = await database.collection("users").updateOne(query, { $set: setFields });
           console.log("Webhook " + event.type + " -> plan=" + plan +
                       (interval ? " interval=" + interval : "") +
@@ -2782,10 +2969,18 @@ const server = createServer(async (req, res) => {
   // ── GET /dashboard ───────────────────────────────────────────────────────
   if (req.method === "GET" && url === "/dashboard") {
     const token   = req.headers.authorization?.replace("Bearer ", "");
-    const user    = await getUserFromToken(token);
+    let user      = await getUserFromToken(token);
     if (!user) { res.writeHead(401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Unauthorized" })); return; }
     const database = await getDb();
     const now      = new Date();
+    // Play sub past its expiry and no RTDN yet: ask Google directly (renewed or lapsed?)
+    const gp = user.billingSource === "google_play" ? user.googlePlay : null;
+    if (gp?.purchaseToken && (!gp.expiryTime || new Date(gp.expiryTime) < now)) {
+      try {
+        const r = await syncPlayToken(database, gp.purchaseToken, { user });
+        if (r.ok) user = await getUserFromToken(token);
+      } catch (err) { console.error("Play refresh error:", err.message); }
+    }
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const allLeads   = await database.collection("leads").find({ businessSlug: user.slug }).sort({ timestamp: -1 }).toArray();
     const stats      = await ensureCounters(database, user);
@@ -2797,6 +2992,9 @@ const server = createServer(async (req, res) => {
       name:          user.name,
       businessName:  user.businessName,
       plan:          user.plan || "free",
+      // "stripe" | "google_play" | null. Older paid accounts predate this field and were all Stripe.
+      billingSource: user.billingSource || ((user.plan || "free") !== "free" ? "stripe" : null),
+      playAccountId: playAccountIdFor(user), // passed to Play as obfuscatedAccountId at purchase
       onboarded:     user.onboarded !== false,
       trialEndsAt:   (user.plan === "free" && user.trialEndsAt) ? user.trialEndsAt : null,
       trialLocked:   isTrialLocked(user),
@@ -3159,9 +3357,67 @@ const server = createServer(async (req, res) => {
     return;
   }
 
+  // ── POST /iap/google/verify ──────────────────────────────────────────────
+  // The Android app sends a Play purchase token right after a purchase (or a
+  // restore). We verify it with Google, then set the plan and acknowledge.
+  if (req.method === "POST" && url === "/iap/google/verify") {
+    const token = req.headers.authorization?.replace("Bearer ", "");
+    const user  = await getUserFromToken(token);
+    if (!user) { res.writeHead(401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Unauthorized" })); return; }
+    let body = ""; req.on("data", c => body += c);
+    req.on("end", async () => {
+      const reply = (status, obj) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(obj)); };
+      try {
+        let purchaseToken = "";
+        try { purchaseToken = String(JSON.parse(body || "{}").purchaseToken || ""); } catch { /* bad JSON */ }
+        if (!purchaseToken || purchaseToken.length > 4096) return reply(400, { error: "purchaseToken required" });
+        // Stripe payers never get a second, Play-billed plan
+        if (!canBuyInApp(user)) return reply(409, { error: "billed_elsewhere", message: PLAY_ERRORS.billed_elsewhere });
+        const database = await getDb();
+        const r = await syncPlayToken(database, purchaseToken, { user, requireAccountId: true });
+        if (!r.ok) return reply(r.status, { error: r.reason, message: PLAY_ERRORS[r.reason] || "Purchase could not be verified." });
+        if (!r.ent.active) return reply(402, { error: "not_active", message: PLAY_ERRORS.not_active });
+        return reply(200, { success: true, plan: r.ent.plan, interval: r.ent.interval, expiryTime: r.ent.expiryTime });
+      } catch (err) {
+        console.error("Play verify error:", err.message);
+        return reply(502, { error: "verify_failed", message: "Could not reach Google Play. Please try again." });
+      }
+    });
+    return;
+  }
+
+  // ── POST /iap/google/rtdn ────────────────────────────────────────────────
+  // Google Play Real-Time Developer Notifications (Pub/Sub push subscription).
+  // The message is only a hint: we re-read the subscription from Google before
+  // changing anything, so a forged message can at most trigger a re-check.
+  if (req.method === "POST" && url === "/iap/google/rtdn") {
+    const secret = process.env.GOOGLE_PLAY_RTDN_SECRET;
+    if (secret) {
+      const given = new URL(req.url, "http://x").searchParams.get("secret") || "";
+      const a = Buffer.from(given), b = Buffer.from(secret);
+      if (a.length !== b.length || !timingSafeEqual(a, b)) { res.writeHead(403); res.end("forbidden"); return; }
+    }
+    let body = ""; req.on("data", c => body += c);
+    req.on("end", async () => {
+      const n = parseRtdn(body);
+      // ack anything we do not act on, so Pub/Sub does not retry it forever
+      if (!n || n.packageName !== PLAY_PACKAGE) { res.writeHead(200); res.end("ignored"); return; }
+      try {
+        const database = await getDb();
+        const r = await syncPlayToken(database, n.purchaseToken);
+        if (!r.ok) console.log("RTDN type " + n.notificationType + " not applied: " + r.reason);
+        res.writeHead(200); res.end("ok");
+      } catch (err) {
+        console.error("RTDN error:", err.message);
+        res.writeHead(500); res.end("retry"); // Google API hiccup: let Pub/Sub redeliver
+      }
+    });
+    return;
+  }
+
   // ── POST /account/delete ─────────────────────────────────────────────────
-  // In-app account deletion (required by Apple App Review 5.1.1(v)).
-  // Cancels any Stripe subscriptions, then removes the user, their leads and their page.
+  // In-app account deletion (required by Apple App Review 5.1.1(v) and Google Play).
+  // Cancels any Stripe and Google Play subscriptions, then removes the user, their leads and their page.
   if (req.method === "POST" && url === "/account/delete") {
     const token = req.headers.authorization?.replace("Bearer ", "");
     const user  = await getUserFromToken(token);
@@ -3181,6 +3437,12 @@ const server = createServer(async (req, res) => {
             const r = await fetch(`https://api.stripe.com/v1/subscriptions/${sub.id}`, { method: "DELETE", headers: auth });
             if (!r.ok) throw new Error("Could not cancel subscription");
           }
+        }
+
+        // Google Play: stop renewals. Already-expired or already-canceled subs need nothing.
+        const gp = user.googlePlay;
+        if (gp?.purchaseToken && gp.autoRenew !== false && gp.expiryTime && new Date(gp.expiryTime) > new Date()) {
+          await cancelSubscription(gp.purchaseToken);
         }
 
         const database = await getDb();

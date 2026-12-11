@@ -34,6 +34,9 @@
   .pop div { margin:2px 0; } .pop .note { color:#666; font-size:12px; margin-top:6px; }
   .pop .go { display:inline-block; margin-top:8px; background:#00e87a; color:#080808 !important; padding:6px 10px; border-radius:6px; font-weight:700; text-decoration:none; }
   .cmark { background:var(--green); color:#080808; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:12px; border:2px solid #080808; box-shadow:0 0 0 3px rgba(0,232,122,.25); }
+  #closeMap { position:fixed; top:12px; right:12px; z-index:2000; display:flex; align-items:center; gap:6px; height:40px; padding:0 14px 0 12px; background:rgba(17,19,17,.92); color:var(--text); border:1px solid var(--line); border-radius:20px; font:600 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.45); }
+  #closeMap .x { font-size:22px; line-height:1; margin-top:-2px; }
+  #closeMap:hover, #closeMap:focus-visible { background:#1d211d; border-color:var(--green); outline:none; }
   @media (max-width: 760px) {
     body { flex-direction:column; }
     #side { width:100%; min-width:0; height:46vh; border-right:0; border-bottom:1px solid var(--line); order:2; }
@@ -60,9 +63,18 @@
   <footer>Business listings &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, available under the ODbL. Updated <span id="upd"></span>.</footer>
 </aside>
 <div id="map"></div>
+<button id="closeMap" type="button" aria-label="Close the map" title="Close the map"><span class="x" aria-hidden="true">&times;</span>Close</button>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
+document.getElementById("closeMap").addEventListener("click", () => {
+  const home = "https://useleadly.io/";
+  let sameSite = false;
+  try { sameSite = !!document.referrer && new URL(document.referrer).host.endsWith("useleadly.io"); } catch (e) {}
+  if (history.length > 1 && sameSite) { history.back(); return; }
+  if (history.length <= 1) { window.close(); }
+  setTimeout(() => { if (!window.closed) location.href = home; }, 250);
+});
 const BASE = "/page/leadly-map/";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl = u => { u = String(u || "").trim(); if (!u) return ""; if (!/^https?:\/\//i.test(u)) u = "https://" + u; return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : ""; };

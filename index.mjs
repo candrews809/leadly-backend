@@ -1080,7 +1080,33 @@ nav{position:sticky;top:0;z-index:100;background:rgba(10,10,12,0.86);backdrop-fi
 .map-open-btn:hover{background:#2bf393;box-shadow:0 0 0 4px rgba(0,232,122,0.28),0 6px 18px rgba(0,232,122,0.35)}
 .map-all-btn{display:inline-flex;align-items:center;gap:7px;background:transparent;color:#00e87a;border:1.5px solid #00e87a;padding:8px 14px;border-radius:9px;font-weight:700;font-size:14px;cursor:pointer;font-family:'Inter',sans-serif;text-decoration:none;white-space:nowrap}
 .map-all-btn:hover{background:rgba(0,232,122,0.12)}
-.leads-head-right{display:flex;align-items:center;gap:12px}
+.leads-head-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+/* add / import / export leads */
+.lead-tool-btn{display:inline-flex;align-items:center;background:rgba(0,232,122,0.08);color:#00e87a;border:1px solid rgba(0,232,122,0.35);padding:7px 12px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;font-family:'Inter',sans-serif;white-space:nowrap}
+.lead-tool-btn:hover{background:rgba(0,232,122,0.18)}
+.ll-modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;z-index:9000;padding:16px}
+.ll-modal{background:#111;border:1px solid #232323;border-radius:14px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:22px;color:#eee;font-family:'Inter',sans-serif;box-sizing:border-box}
+.ll-modal h3{margin:0 0 6px;font-size:18px}
+.ll-sub{color:#888;font-size:13px;line-height:1.5;margin-bottom:12px}
+.ll-modal label{display:block;font-size:12px;color:#888;margin:10px 0 4px}
+.ll-modal input,.ll-modal textarea,.ll-modal select{width:100%;box-sizing:border-box;background:#0a0a0a;border:1px solid #2a2a2a;color:#eee;border-radius:8px;padding:9px 10px;font-size:14px;font-family:inherit}
+.ll-modal input:focus,.ll-modal textarea:focus,.ll-modal select:focus{outline:none;border-color:#00e87a}
+.ll-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:520px){.ll-row{grid-template-columns:1fr}}
+.ll-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.ll-primary{background:#00e87a;color:#000;border:0;border-radius:8px;padding:9px 16px;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}
+.ll-primary:disabled{opacity:.5;cursor:default}
+.ll-cancel{background:transparent;color:#aaa;border:1px solid #333;border-radius:8px;padding:9px 16px;font-size:14px;cursor:pointer;font-family:inherit}
+.ll-modal label.ll-drop{display:block;border:1px dashed #333;border-radius:10px;padding:22px;margin:0;text-align:center;color:#ccc;font-size:14px;cursor:pointer}
+.ll-modal label.ll-drop:hover{border-color:#00e87a;color:#00e87a}
+.ll-map{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;align-items:center;font-size:13px;margin-top:8px}
+.ll-map select{padding:6px 8px;font-size:13px}
+.ll-preview{font-size:12px;overflow:auto;margin-top:12px;border:1px solid #222;border-radius:8px}
+.ll-preview table{border-collapse:collapse;width:100%}
+.ll-preview th,.ll-preview td{padding:5px 8px;border-bottom:1px solid #1d1d1d;text-align:left;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.ll-preview th{color:#888;font-weight:600}
+.ll-note{font-size:13px;color:#aaa;margin-top:10px;line-height:1.5}
+.ll-note b{color:#00e87a}
 .ld-map-wrap{position:relative}
 .ld-map.leaflet-container{cursor:zoom-in}
 .ld-map-expand{position:absolute;top:8px;right:8px;z-index:800;background:rgba(8,8,8,0.82);color:#f5f5f0;border:1px solid rgba(255,255,255,0.16);border-radius:7px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif}
@@ -1240,6 +1266,7 @@ function leadCardHtml(l, i) {
     '<div class="lead-avatar">' + esc((l.name || '?').charAt(0).toUpperCase()) + '</div>' +
     '<div class="lead-body">' +
     '<div class="lead-name">' + esc(l.name || 'Unknown') + '</div>';
+  if (l.company && l.company !== l.name) h += '<div class="lead-meta">' + esc(l.company) + '</div>';
   if (l.email) h += '<div class="lead-email">' + esc(l.email) + '</div>';
   if (l.phone) h += '<div class="lead-meta kv"><span class="meta-key">Tel</span><a class="lead-link" href="tel:' + esc(tel) + '">' + esc(l.phone) + '</a></div>';
   if (web) h += '<div class="lead-meta kv"><span class="meta-key">Web</span><a class="lead-link" target="_blank" rel="noopener" href="' + esc(web) + '">' + esc(l.website) + '</a></div>';
@@ -1712,6 +1739,9 @@ function renderDashboard(d) {
       <h3>Recent leads</h3>
       <div class="leads-head-right">
         <span style="color:#555;font-size:13px">\${allLeads.length} total</span>
+        <button class="lead-tool-btn" onclick="openAddLead()" title="Add one lead by hand">+ Add lead</button>
+        <button class="lead-tool-btn" onclick="openImport()" title="Import leads from a CSV, Excel or contacts file">Import</button>
+        <button class="lead-tool-btn" onclick="exportLeads()" title="Download all your leads as a CSV">Export</button>
         \${allLeads.length ? '<button class="map-open-btn" onclick="openLeadsMap()" title="See your saved leads on a full-screen map">&#128205; Map view</button>' : ''}
         <a class="map-all-btn" href="/page/leadly-map" target="_blank" rel="noopener" title="Search every business on the Leadly map, not just your own leads">&#127758; Browse all leads</a>
       </div>
@@ -1999,6 +2029,340 @@ async function addProspect(i) {
     btn.disabled = false; btn.textContent = 'Add lead';
     toast('Failed to add lead');
   }
+}
+
+// ── add one lead / import a file / export ────────────────────────────────
+// No backslashes in this block: it lives inside a server-side template string.
+const NL = String.fromCharCode(10), CR = String.fromCharCode(13), TAB = String.fromCharCode(9), QT = '"';
+const IMPORT_MAX = 5000;
+function closeModal() { const m = document.getElementById('ll-modal'); if (m) m.remove(); }
+function openModal(html) {
+  closeModal();
+  const bg = document.createElement('div');
+  bg.id = 'll-modal'; bg.className = 'll-modal-bg';
+  bg.innerHTML = '<div class="ll-modal" role="dialog" aria-modal="true">' + html + '</div>';
+  bg.addEventListener('click', function (e) { if (e.target === bg) closeModal(); });
+  document.body.appendChild(bg);
+}
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+function fieldVal(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
+function refreshLeadList() {
+  document.getElementById('leads-list').innerHTML = allLeads.map(function (l, idx) { return leadCardHtml(l, idx); }).join('');
+}
+async function reloadLeads() {
+  try {
+    const res = await fetch(API + '/dashboard', { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) return;
+    const d = await res.json();
+    allLeads = d.leads || [];
+    window._stats = { total: d.leadCount ?? 0, month: d.leadsThisMonth ?? 0, cap: d.cap ?? 50 };
+    renderStats();
+    refreshLeadList();
+  } catch (e) { /* list refreshes on next load */ }
+}
+function limitMsg(d) { return 'Monthly limit reached (' + d.used + '/' + d.cap + '). Upgrade to add more'; }
+
+function openAddLead() {
+  openModal(
+    '<h3>Add a lead</h3><div class="ll-sub">Saves to your leads and counts toward your monthly plan limit.</div>' +
+    '<div class="ll-row"><div><label for="al-name">Name</label><input id="al-name" maxlength="120" placeholder="Jane Smith"></div>' +
+    '<div><label for="al-company">Business</label><input id="al-company" maxlength="120" placeholder="Smith Roofing"></div></div>' +
+    '<div class="ll-row"><div><label for="al-email">Email</label><input id="al-email" type="email" maxlength="160"></div>' +
+    '<div><label for="al-phone">Phone</label><input id="al-phone" type="tel" maxlength="40"></div></div>' +
+    '<label for="al-address">Address</label><input id="al-address" maxlength="200">' +
+    '<div class="ll-row"><div><label for="al-location">City / ZIP</label><input id="al-location" maxlength="120"></div>' +
+    '<div><label for="al-website">Website</label><input id="al-website" maxlength="200"></div></div>' +
+    '<label for="al-notes">Notes</label><textarea id="al-notes" rows="3" maxlength="1000"></textarea>' +
+    '<div class="ll-actions"><button class="ll-cancel" onclick="closeModal()">Cancel</button>' +
+    '<button class="ll-primary" id="al-save" onclick="saveManualLead()">Save lead</button></div>'
+  );
+  document.getElementById('al-name').focus();
+}
+async function saveManualLead() {
+  const lead = {
+    name: fieldVal('al-name'), company: fieldVal('al-company'), email: fieldVal('al-email'),
+    phone: fieldVal('al-phone'), address: fieldVal('al-address'), location: fieldVal('al-location'),
+    website: fieldVal('al-website'), message: fieldVal('al-notes'), source: 'manual'
+  };
+  if (!lead.name && !lead.company) { toast('Add a name or a business'); return; }
+  if (!lead.name) lead.name = lead.company;
+  if (lead.email && !/^[^@ ]+@[^@ ]+[.][^@ ]+$/.test(lead.email)) { toast('That email address looks wrong'); return; }
+  const btn = document.getElementById('al-save');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const res = await fetch(API + '/leads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(lead)
+    });
+    const data = await res.json().catch(function () { return {}; });
+    if (!res.ok || data.error) {
+      btn.disabled = false; btn.textContent = 'Save lead';
+      if (res.status === 402 && data.trialExpired) { closeModal(); showTrialLock(); return; }
+      toast(res.status === 402 ? limitMsg(data) : (data.error || 'Could not save lead'));
+      return;
+    }
+    closeModal();
+    toast('Lead added');
+    bumpStats(1);
+    lead._id = data.id; lead.geo = data.geo || null; lead.timestamp = new Date();
+    allLeads.unshift(lead);
+    refreshLeadList();
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Save lead';
+    toast('Could not save lead');
+  }
+}
+
+// Import: CSV / TSV, Excel (.xlsx, parsed in the browser) and contacts (.vcf)
+const IMPORT_FIELDS = [['name', 'Name'], ['company', 'Business'], ['email', 'Email'], ['phone', 'Phone'],
+  ['address', 'Address'], ['location', 'City / ZIP'], ['website', 'Website'], ['notes', 'Notes']];
+const IMPORT_EXACT = {
+  name: ['name', 'full name', 'contact', 'contact name', 'display name', 'owner', 'owner name'],
+  company: ['business', 'company', 'organization', 'organisation', 'business name', 'company name', 'organization name', 'organization 1 - name'],
+  email: ['email', 'e-mail', 'email address', 'e-mail address', 'email 1 - value', 'e-mail 1 - value'],
+  phone: ['phone', 'phone number', 'mobile', 'mobile phone', 'cell', 'telephone', 'tel', 'phone 1 - value', 'business phone', 'work phone'],
+  address: ['address', 'street', 'street address', 'address 1 - formatted', 'address 1 - street', 'business address', 'business street'],
+  location: ['city', 'zip', 'zip code', 'postal code', 'city/zip', 'location', 'address 1 - city', 'business city'],
+  website: ['website', 'web', 'url', 'site', 'web page', 'website 1 - value'],
+  notes: ['notes', 'note', 'message', 'comments', 'description']
+};
+const IMPORT_KEYWORDS = [['email', ['mail']], ['phone', ['phone', 'mobile', 'cell']], ['website', ['web', 'url']],
+  ['company', ['company', 'organi', 'business']], ['notes', ['note', 'comment']], ['address', ['address', 'street']],
+  ['location', ['city', 'zip', 'postal']], ['name', ['name']]];
+let importHeaders = null, importRows = null, xlsxPromise = null;
+
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (xlsxPromise) return xlsxPromise;
+  xlsxPromise = new Promise(function (resolve, reject) {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+    s.onload = function () { window.XLSX ? resolve(window.XLSX) : reject(new Error('xlsx')); };
+    s.onerror = function () { xlsxPromise = null; reject(new Error('xlsx')); };
+    document.head.appendChild(s);
+  });
+  return xlsxPromise;
+}
+function detectDelim(text) {
+  const first = text.split(NL)[0];
+  const counts = [[',', first.split(',').length], [';', first.split(';').length], [TAB, first.split(TAB).length]];
+  counts.sort(function (a, b) { return b[1] - a[1]; });
+  return counts[0][0];
+}
+function parseCsv(text) {
+  const delim = detectDelim(text);
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === QT) { if (text[i + 1] === QT) { cell += QT; i++; } else q = false; }
+      else cell += ch;
+    } else if (ch === QT) q = true;
+    else if (ch === delim) { row.push(cell); cell = ''; }
+    else if (ch === NL || ch === CR) {
+      if (ch === CR && text[i + 1] === NL) i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(function (r) { return r.some(function (c) { return c.trim() !== ''; }); });
+}
+function vcfVal(v) {
+  const BS = String.fromCharCode(92);
+  return String(v || '').split(BS + 'n').join(' ').split(BS + 'N').join(' ')
+    .split(BS + ',').join(',').split(BS + ';').join(';').split(BS + BS).join(BS).trim();
+}
+function parseVcf(text) {
+  const raw = text.split(CR).join('').split(NL);
+  const lines = [];
+  raw.forEach(function (l) {
+    if ((l.charAt(0) === ' ' || l.charAt(0) === TAB) && lines.length) lines[lines.length - 1] += l.slice(1);
+    else lines.push(l);
+  });
+  const out = [['Name', 'Business', 'Email', 'Phone', 'Address', 'Website', 'Notes']];
+  let c = null;
+  lines.forEach(function (l) {
+    const up = l.trim().toUpperCase();
+    if (up === 'BEGIN:VCARD') { c = {}; return; }
+    if (up === 'END:VCARD') {
+      if (c && (c.fn || c.n || c.org || c.email || c.tel)) out.push([c.fn || c.n || '', c.org || '', c.email || '', c.tel || '', c.adr || '', c.url || '', c.note || '']);
+      c = null; return;
+    }
+    if (!c) return;
+    const k = l.indexOf(':');
+    if (k < 0) return;
+    let prop = l.slice(0, k).split(';')[0].toUpperCase();
+    const dot = prop.lastIndexOf('.');
+    if (dot >= 0) prop = prop.slice(dot + 1);
+    const v = l.slice(k + 1);
+    if (prop === 'FN' && !c.fn) c.fn = vcfVal(v);
+    else if (prop === 'N' && !c.n) { const p = v.split(';'); c.n = (vcfVal(p[1]) + ' ' + vcfVal(p[0])).trim(); }
+    else if (prop === 'ORG' && !c.org) c.org = vcfVal(v.split(';')[0]);
+    else if (prop === 'EMAIL' && !c.email) c.email = vcfVal(v);
+    else if (prop === 'TEL' && !c.tel) c.tel = vcfVal(v).replace(/^tel:/i, '');
+    else if (prop === 'ADR' && !c.adr) c.adr = v.split(';').map(vcfVal).filter(Boolean).join(', ');
+    else if (prop === 'URL' && !c.url) c.url = vcfVal(v);
+    else if (prop === 'NOTE' && !c.note) c.note = vcfVal(v);
+  });
+  return out;
+}
+function guessImportMap(headers) {
+  const lc = headers.map(function (h) { return String(h).toLowerCase().trim(); });
+  const map = {}, used = {};
+  const first = lc.indexOf('first name'), last = lc.indexOf('last name');
+  map.hasFirstLast = first >= 0;
+  IMPORT_FIELDS.forEach(function (f) {
+    for (let i = 0; i < lc.length; i++) {
+      if (!used[i] && IMPORT_EXACT[f[0]].indexOf(lc[i]) >= 0) { map[f[0]] = i; used[i] = true; break; }
+    }
+  });
+  if (map.name == null && first >= 0) { map.name = 'fl'; used[first] = true; if (last >= 0) used[last] = true; }
+  IMPORT_KEYWORDS.forEach(function (kw) {
+    if (map[kw[0]] != null) return;
+    for (let i = 0; i < lc.length; i++) {
+      if (!used[i] && kw[1].some(function (k) { return lc[i].indexOf(k) >= 0; })) { map[kw[0]] = i; used[i] = true; break; }
+    }
+  });
+  return map;
+}
+function readImportSel() {
+  const sel = {};
+  IMPORT_FIELDS.forEach(function (f) { sel[f[0]] = fieldVal('imp-map-' + f[0]); });
+  return sel;
+}
+function importLeadFromRow(r, sel) {
+  const lc = importHeaders.map(function (h) { return String(h).toLowerCase().trim(); });
+  const cellAt = function (i) { const v = r[i]; return v == null ? '' : String(v).trim(); };
+  const o = {};
+  IMPORT_FIELDS.forEach(function (f) {
+    const v = sel[f[0]];
+    if (v === '') o[f[0]] = '';
+    else if (v === 'fl') o[f[0]] = (cellAt(lc.indexOf('first name')) + ' ' + cellAt(lc.indexOf('last name'))).trim();
+    else o[f[0]] = cellAt(Number(v));
+  });
+  return o;
+}
+function importNote(msg) { return '<div class="ll-note">' + msg + '</div>'; }
+function openImport() {
+  importHeaders = null; importRows = null;
+  openModal(
+    '<h3>Import leads</h3><div class="ll-sub">Upload a CSV, Excel (.xlsx) or contacts (.vcf) file. The first row should be column headers. ' +
+    'Leads you already have are skipped, up to ' + IMPORT_MAX.toLocaleString() + ' rows per file, and imported leads count toward your monthly plan limit.</div>' +
+    '<label class="ll-drop" for="imp-file">Choose a file<input type="file" id="imp-file" accept=".csv,.tsv,.txt,.xlsx,.xls,.vcf,text/csv" style="display:none" onchange="readImportFile(this.files[0])"></label>' +
+    '<div id="imp-step"></div>'
+  );
+}
+async function readImportFile(file) {
+  if (!file) return;
+  const step = document.getElementById('imp-step');
+  step.innerHTML = importNote('Reading ' + esc(file.name) + '…');
+  try {
+    const nameLc = file.name.toLowerCase();
+    let rows;
+    if (/[.]xlsx?$/.test(nameLc)) {
+      const X = await loadXlsx();
+      const wb = X.read(await file.arrayBuffer(), { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      rows = X.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false })
+        .map(function (r) { return r.map(function (c) { return String(c == null ? '' : c); }); })
+        .filter(function (r) { return r.some(function (c) { return c.trim() !== ''; }); });
+    } else {
+      let text = await file.text();
+      if (text.charCodeAt(0) === 65279) text = text.slice(1);
+      rows = (/[.]vcf$/.test(nameLc) || text.slice(0, 40).toUpperCase().indexOf('BEGIN:VCARD') >= 0) ? parseVcf(text) : parseCsv(text);
+    }
+    if (!rows || rows.length < 2) { step.innerHTML = importNote('No leads found in that file. The first row should be column headers, with one lead per row below it.'); return; }
+    if (rows.length - 1 > IMPORT_MAX) { step.innerHTML = importNote('That file has ' + (rows.length - 1).toLocaleString() + ' rows. Split it into files of ' + IMPORT_MAX.toLocaleString() + ' or fewer.'); return; }
+    importHeaders = rows[0].map(function (h) { return String(h).trim(); });
+    importRows = rows.slice(1);
+    renderImportMapping();
+  } catch (e) {
+    step.innerHTML = importNote('Could not read that file. Try saving it as a CSV and importing again.');
+  }
+}
+function renderImportMapping() {
+  const guess = guessImportMap(importHeaders);
+  let h = importNote('<b>' + importRows.length.toLocaleString() + '</b> rows found. Check which column goes where:') + '<div class="ll-map">';
+  IMPORT_FIELDS.forEach(function (f) {
+    h += '<span>' + f[1] + '</span><select id="imp-map-' + f[0] + '" onchange="renderImportPreview()"><option value="">(skip)</option>';
+    if (f[0] === 'name' && guess.hasFirstLast) h += '<option value="fl"' + (guess.name === 'fl' ? ' selected' : '') + '>First + Last name</option>';
+    importHeaders.forEach(function (hd, i) {
+      h += '<option value="' + i + '"' + (guess[f[0]] === i ? ' selected' : '') + '>' + esc(hd || ('Column ' + (i + 1))) + '</option>';
+    });
+    h += '</select>';
+  });
+  h += '</div><div class="ll-preview" id="imp-preview"></div><div id="imp-count"></div>' +
+    '<div class="ll-actions"><button class="ll-cancel" onclick="closeModal()">Cancel</button>' +
+    '<button class="ll-primary" id="imp-go" onclick="runImport()">Import</button></div>';
+  document.getElementById('imp-step').innerHTML = h;
+  renderImportPreview();
+}
+function importableLeads(sel) {
+  return importRows.map(function (r) { return importLeadFromRow(r, sel); })
+    .filter(function (l) { return l.name || l.company || l.email || l.phone; });
+}
+function renderImportPreview() {
+  const sel = readImportSel();
+  const leads = importableLeads(sel);
+  const cols = [['name', 'Name'], ['company', 'Business'], ['email', 'Email'], ['phone', 'Phone']];
+  let t = '<table><tr>' + cols.map(function (c) { return '<th>' + c[1] + '</th>'; }).join('') + '</tr>';
+  leads.slice(0, 5).forEach(function (l) {
+    t += '<tr>' + cols.map(function (c) { return '<td>' + esc(l[c[0]]) + '</td>'; }).join('') + '</tr>';
+  });
+  document.getElementById('imp-preview').innerHTML = t + '</table>';
+  const skipped = importRows.length - leads.length;
+  document.getElementById('imp-count').innerHTML = importNote(leads.length.toLocaleString() + ' leads ready to import' +
+    (skipped ? ', ' + skipped.toLocaleString() + ' empty rows will be skipped' : '') + '. Showing the first ' + Math.min(5, leads.length) + '.');
+  const go = document.getElementById('imp-go');
+  if (go) go.disabled = !leads.length;
+}
+async function runImport() {
+  const sel = readImportSel();
+  if (!sel.name && !sel.company && !sel.email && !sel.phone) { toast('Match at least a name, business, email or phone column'); return; }
+  const leads = importableLeads(sel);
+  if (!leads.length) { toast('No leads to import'); return; }
+  const btn = document.getElementById('imp-go');
+  btn.disabled = true; btn.textContent = 'Importing…';
+  try {
+    const res = await fetch(API + '/leads/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ leads: leads })
+    });
+    const d = await res.json().catch(function () { return {}; });
+    if (!res.ok || d.error) {
+      btn.disabled = false; btn.textContent = 'Import';
+      if (res.status === 402 && d.trialExpired) { closeModal(); showTrialLock(); return; }
+      toast(d.error || 'Import failed');
+      return;
+    }
+    let s = importNote('<b>' + d.imported.toLocaleString() + ' lead' + (d.imported === 1 ? '' : 's') + ' imported.</b>');
+    if (d.duplicates) s += importNote(d.duplicates.toLocaleString() + ' skipped because you already have them.');
+    if (d.invalid) s += importNote(d.invalid.toLocaleString() + ' skipped with no usable name, email or phone.');
+    if (d.overCap) s += importNote(d.overCap.toLocaleString() + ' not imported because your monthly plan limit was reached (' +
+      d.used + '/' + d.cap + '). <a href="#" onclick="closeModal();upgrade();return false" style="color:#00e87a">Upgrade</a> to add the rest.');
+    document.getElementById('imp-step').innerHTML = s +
+      '<div class="ll-actions"><button class="ll-primary" onclick="closeModal()">Done</button></div>';
+    toast(d.imported + ' leads imported');
+    reloadLeads();
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Import';
+    toast('Import failed. Check your connection and try again');
+  }
+}
+async function exportLeads() {
+  try {
+    toast('Preparing your export…');
+    const res = await fetch(API + '/leads/export', { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) { toast('Export failed'); return; }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'leadly-leads-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  } catch (e) { toast('Export failed'); }
 }
 
 init();
@@ -2372,6 +2736,41 @@ async function ensureCounters(database, user) {
 function currentMonthCount(stats) {
   if (!stats) return 0;
   return stats.monthKey === monthKey() ? (stats.monthCount || 0) : 0;
+}
+
+// ── lead import / export helpers ───────────────────────────────────────────
+const IMPORT_MAX_ROWS = 5000;
+function importStr(v, max) {
+  if (typeof v !== "string" && typeof v !== "number") return "";
+  return String(v).replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, max);
+}
+// One row from the dashboard importer -> a lead document (or null if unusable)
+function cleanImportRow(r) {
+  if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+  const lead = {
+    name:     importStr(r.name, 120),
+    company:  importStr(r.company, 120),
+    email:    importStr(r.email, 160).toLowerCase(),
+    phone:    importStr(r.phone, 40),
+    address:  importStr(r.address, 200),
+    location: importStr(r.location, 120),
+    website:  importStr(r.website, 200),
+    message:  importStr(r.notes ?? r.message, 1000),
+  };
+  if (lead.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lead.email)) lead.email = "";
+  if (!lead.name) lead.name = lead.company || lead.email || lead.phone;
+  if (!lead.name) return null;
+  if (lead.company === lead.name) lead.company = "";
+  for (const k of Object.keys(lead)) if (!lead[k]) delete lead[k];
+  return lead;
+}
+function normEmail(e) { return String(e || "").trim().toLowerCase(); }
+function normPhone(p) { const d = String(p || "").replace(/\D/g, ""); return d.length >= 7 ? d.slice(-10) : ""; }
+// CSV cell, with spreadsheet-formula injection blocked (phone numbers like +1 555 stay as-is)
+function csvCell(v) {
+  let s = v == null ? "" : (v instanceof Date ? v.toISOString() : String(v));
+  if (/^[=@\t\r]/.test(s) || (/^[+\-]/.test(s) && !/^[+\-][\d\s().\-]*$/.test(s))) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
 // Only free-plan accounts can be trial-locked. Any paid plan is exempt,
@@ -3148,8 +3547,9 @@ const server = createServer(async (req, res) => {
             }
           });
         }
-        // No "new lead" email for businesses the user added to their own list from the map
-        if (!fromMap) {
+        // No "new lead" email for businesses the user added from the map, or a lead
+        // the owner typed in themselves (they already know about it)
+        if (!fromMap && !(authUser && lead.source === "manual")) {
           const notifyTo = owner?.email || NOTIFY_EMAIL;
           sendLeadEmail(lead, notifyTo).catch(console.error);
         }
@@ -3166,6 +3566,126 @@ const server = createServer(async (req, res) => {
         res.end(JSON.stringify({ error: err.message }));
       }
     });
+    return;
+  }
+
+  // ── POST /leads/import ──────────────────────────────────────────────────
+  // Bulk add from a CSV / Excel / contacts file parsed in the dashboard.
+  // Counts against the monthly plan cap like any capture (anything over the
+  // cap is reported back, not saved). Duplicates of saved leads use no quota.
+  // No per-lead email or webhook: the dashboard shows one summary instead.
+  if (req.method === "POST" && url === "/leads/import") {
+    const tok  = req.headers.authorization?.replace("Bearer ", "");
+    const user = await getUserFromToken(tok);
+    if (!user) { res.writeHead(401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Unauthorized" })); return; }
+    let body = "", tooBig = false;
+    req.on("data", c => {
+      if (tooBig) return;
+      body += c;
+      if (body.length > 8 * 1024 * 1024) {
+        tooBig = true; body = "";
+        res.writeHead(413, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "File too large. Split it into smaller files." }));
+      }
+    });
+    req.on("end", async () => {
+      if (tooBig) return;
+      try {
+        let rows = null;
+        try { rows = JSON.parse(body || "{}").leads; } catch { rows = null; }
+        if (!Array.isArray(rows) || !rows.length) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "No leads to import" }));
+          return;
+        }
+        if (rows.length > IMPORT_MAX_ROWS) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: `Up to ${IMPORT_MAX_ROWS} leads per import. Split the file and try again.` }));
+          return;
+        }
+        if (isTrialLocked(user)) {
+          res.writeHead(402, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Trial expired", trialExpired: true }));
+          return;
+        }
+        const database = await getDb();
+        const stats = await ensureCounters(database, user);
+        const cap   = PLAN_CAPS[user.plan] || PLAN_CAPS.free;
+        const used  = currentMonthCount(stats);
+        const room  = Math.max(0, cap - used);
+        const existing = await database.collection("leads")
+          .find({ businessSlug: user.slug }, { projection: { email: 1, phone: 1 } }).toArray();
+        const emails = new Set(), phones = new Set();
+        for (const l of existing) {
+          const e = normEmail(l.email), p = normPhone(l.phone);
+          if (e) emails.add(e);
+          if (p) phones.add(p);
+        }
+        const base = Date.now();
+        const toInsert = [];
+        let duplicates = 0, invalid = 0, overCap = 0;
+        rows.forEach((r, i) => {
+          const lead = cleanImportRow(r);
+          if (!lead) { invalid++; return; }
+          const e = normEmail(lead.email), p = normPhone(lead.phone);
+          // Same email = same lead. With no email, the same phone number counts as a match.
+          if (e ? emails.has(e) : (p && phones.has(p))) { duplicates++; return; }
+          if (toInsert.length >= room) { overCap++; return; }
+          if (e) emails.add(e);
+          if (p) phones.add(p);
+          lead.businessSlug = user.slug;
+          lead.source = "import";
+          lead.timestamp = new Date(base - i); // keeps the file's order in the newest-first list
+          toInsert.push(lead);
+        });
+        const n = toInsert.length;
+        if (n) {
+          await database.collection("leads").insertMany(toInsert, { ordered: false });
+          const key = monthKey();
+          const update = stats.monthKey === key
+            ? { $inc: { "stats.allTime": n, "stats.monthCount": n } }
+            : { $inc: { "stats.allTime": n }, $set: { "stats.monthCount": n, "stats.monthKey": key } };
+          await database.collection("users").updateOne({ _id: user._id }, update);
+        }
+        console.log(`Import for ${user.slug}: ${n} saved, ${duplicates} dupes, ${invalid} invalid, ${overCap} over cap`);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          success: true, imported: n, duplicates, invalid, overCap,
+          cap, used: used + n, plan: user.plan || "free"
+        }));
+      } catch (err) {
+        console.error("Import error:", err.message);
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Import failed" }));
+      }
+    });
+    return;
+  }
+
+  // ── GET /leads/export ───────────────────────────────────────────────────
+  // Every saved lead as a CSV (UTF-8 with BOM so Excel opens it cleanly).
+  if (req.method === "GET" && url === "/leads/export") {
+    const tok  = req.headers.authorization?.replace("Bearer ", "");
+    const user = await getUserFromToken(tok);
+    if (!user) { res.writeHead(401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Unauthorized" })); return; }
+    try {
+      const database = await getDb();
+      const leads = await database.collection("leads").find({ businessSlug: user.slug }).sort({ timestamp: -1 }).toArray();
+      const cols = [["name", "Name"], ["company", "Business"], ["email", "Email"], ["phone", "Phone"], ["address", "Address"],
+        ["location", "City / ZIP"], ["website", "Website"], ["message", "Notes"], ["source", "Source"], ["timestamp", "Added"]];
+      const lines = [cols.map(c => c[1]).join(",")];
+      for (const l of leads) lines.push(cols.map(c => csvCell(l[c[0]])).join(","));
+      const day = new Date().toISOString().slice(0, 10);
+      res.writeHead(200, {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="leadly-leads-${day}.csv"`,
+      });
+      res.end("\uFEFF" + lines.join("\r\n") + "\r\n");
+    } catch (err) {
+      console.error("Export error:", err.message);
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Export failed" }));
+    }
     return;
   }
 

@@ -1738,11 +1738,11 @@ function renderDashboard(d) {
     <div class="section-header">
       <h3>Recent leads</h3>
       <div class="leads-head-right">
-        <span style="color:#555;font-size:13px">\${allLeads.length} total</span>
+        <span id="leads-total" style="color:#555;font-size:13px">\${allLeads.length} total</span>
         <button class="lead-tool-btn" onclick="openAddLead()" title="Add one lead by hand">+ Add lead</button>
         <button class="lead-tool-btn" onclick="openImport()" title="Import leads from a CSV, Excel or contacts file">Import</button>
         <button class="lead-tool-btn" onclick="exportLeads()" title="Download all your leads as a CSV">Export</button>
-        \${allLeads.length ? '<button class="map-open-btn" onclick="openLeadsMap()" title="See your saved leads on a full-screen map">&#128205; Map view</button>' : ''}
+        <button id="leads-map-btn" class="map-open-btn" onclick="openLeadsMap()" title="See your saved leads on a full-screen map"\${allLeads.length ? '' : ' style="display:none"'}>&#128205; Map view</button>
         <a class="map-all-btn" href="/page/leadly-map" target="_blank" rel="noopener" title="Search every business on the Leadly map, not just your own leads">&#127758; Browse all leads</a>
       </div>
     </div>
@@ -1829,8 +1829,7 @@ async function deleteLead(id, btn) {
       card.remove();
       toast('Lead deleted');
       // Counters track leads captured, not leads kept — deleting doesn't refund quota.
-      const totalEl = document.querySelector('.section-header span');
-      if (totalEl) totalEl.textContent = allLeads.length + ' total';
+      syncLeadHeader();
     } else {
       card.style.opacity = '1';
       btn.disabled = false;
@@ -2024,7 +2023,7 @@ async function addProspect(i) {
     toast('Lead added!');
     bumpStats(1);
     allLeads.unshift({ _id: saveData.id, name: p.name, email: '', phone: phone, address: address, website: website, message: 'Added from lead search', source: 'prospect_search', geo: saveData.geo || null, timestamp: new Date() });
-    document.getElementById('leads-list').innerHTML = allLeads.map((l, idx) => leadCardHtml(l, idx)).join('');
+    refreshLeadList();
   } catch(e) {
     btn.disabled = false; btn.textContent = 'Add lead';
     toast('Failed to add lead');
@@ -2048,6 +2047,14 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') clos
 function fieldVal(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
 function refreshLeadList() {
   document.getElementById('leads-list').innerHTML = allLeads.map(function (l, idx) { return leadCardHtml(l, idx); }).join('');
+  syncLeadHeader();
+}
+// Keeps the "X total" label and the Map view button in step with allLeads.
+function syncLeadHeader() {
+  const totalEl = document.getElementById('leads-total');
+  if (totalEl) totalEl.textContent = allLeads.length + ' total';
+  const mapBtn = document.getElementById('leads-map-btn');
+  if (mapBtn) mapBtn.style.display = allLeads.length ? '' : 'none';
 }
 async function reloadLeads() {
   try {

@@ -1084,6 +1084,17 @@ nav{position:sticky;top:0;z-index:100;background:rgba(10,10,12,0.86);backdrop-fi
 /* add / import / export leads */
 .lead-tool-btn{display:inline-flex;align-items:center;background:rgba(0,232,122,0.08);color:#00e87a;border:1px solid rgba(0,232,122,0.35);padding:7px 12px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;font-family:'Inter',sans-serif;white-space:nowrap}
 .lead-tool-btn:hover{background:rgba(0,232,122,0.18)}
+/* leads toolbar: [Add | Import | Export] on the left, map buttons on the right */
+.leads-count-pill{display:inline-block;margin-left:10px;padding:2px 9px;border-radius:999px;background:#1a1a1a;border:1px solid #2a2a2a;color:#888;font-size:12px;font-weight:600;vertical-align:middle}
+.leads-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:-4px 0 14px;padding:8px;background:#0d0d0d;border:1px solid #1f1f1f;border-radius:11px}
+.lt-group{display:inline-flex;align-items:stretch;border:1px solid rgba(0,232,122,0.35);border-radius:9px;overflow:hidden}
+.lt-group .lead-tool-btn{border:0;border-radius:0;padding:8px 14px;gap:6px}
+.lt-group .lead-tool-btn+.lead-tool-btn{border-left:1px solid rgba(0,232,122,0.25)}
+.lt-group .lead-tool-btn.lt-primary{background:#00e87a;color:#04130b;font-weight:700}
+.lt-group .lead-tool-btn.lt-primary:hover{background:#2bf393}
+.lt-maps{display:inline-flex;align-items:center;gap:8px}
+.leads-toolbar .map-open-btn,.leads-toolbar .map-all-btn{padding:7px 13px;font-size:13px;border-radius:9px;box-shadow:none}
+@media(max-width:520px){.leads-toolbar{flex-direction:column;align-items:stretch}.lt-group{width:100%}.lt-group .lead-tool-btn{flex:1;justify-content:center}.lt-maps{width:100%}.lt-maps>*{flex:1;justify-content:center}}
 .ll-modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;z-index:9000;padding:16px}
 .ll-modal{background:#111;border:1px solid #232323;border-radius:14px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:22px;color:#eee;font-family:'Inter',sans-serif;box-sizing:border-box}
 .ll-modal h3{margin:0 0 6px;font-size:18px}
@@ -1736,12 +1747,15 @@ function renderDashboard(d) {
   <div class="leads-columns">
   <div class="section">
     <div class="section-header">
-      <h3>Recent leads</h3>
-      <div class="leads-head-right">
-        <span id="leads-total" style="color:#555;font-size:13px">\${allLeads.length} total</span>
-        <button class="lead-tool-btn" onclick="openAddLead()" title="Add one lead by hand">+ Add lead</button>
-        <button class="lead-tool-btn" onclick="openImport()" title="Import leads from a CSV, Excel or contacts file">Import</button>
-        <button class="lead-tool-btn" onclick="exportLeads()" title="Download all your leads as a CSV">Export</button>
+      <h3>Recent leads<span id="leads-total" class="leads-count-pill">\${allLeads.length} total</span></h3>
+    </div>
+    <div class="leads-toolbar" role="toolbar" aria-label="Lead tools">
+      <div class="lt-group" role="group" aria-label="Manage leads">
+        <button class="lead-tool-btn lt-primary" onclick="openAddLead()" title="Add one lead by hand">+ Add lead</button>
+        <button class="lead-tool-btn" onclick="openImport()" title="Import leads from a CSV, Excel or contacts file">&#8679; Import</button>
+        <button class="lead-tool-btn" onclick="exportLeads()" title="Download all your leads as a CSV">&#8681; Export</button>
+      </div>
+      <div class="lt-maps" role="group" aria-label="Maps">
         <button id="leads-map-btn" class="map-open-btn" onclick="openLeadsMap()" title="See your saved leads on a full-screen map"\${allLeads.length ? '' : ' style="display:none"'}>&#128205; Map view</button>
         <a class="map-all-btn" href="/page/leadly-map" target="_blank" rel="noopener" title="Search every business on the Leadly map, not just your own leads">&#127758; Browse all leads</a>
       </div>

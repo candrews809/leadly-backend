@@ -1757,7 +1757,7 @@ function renderDashboard(d) {
       </div>
       <div class="lt-maps" role="group" aria-label="Maps">
         <button id="leads-map-btn" class="map-open-btn" onclick="openLeadsMap()" title="See your saved leads on a full-screen map"\${allLeads.length ? '' : ' style="display:none"'}>&#128205; Map view</button>
-        <a class="map-all-btn" href="/page/leadly-map" target="_blank" rel="noopener" title="Search every business on the Leadly map, not just your own leads">&#127758; Browse all leads</a>
+        <a class="map-all-btn" href="/page/leadly-map" title="Search every business on the Leadly map, not just your own leads">&#127758; Browse all leads</a>
       </div>
     </div>
     <div class="search-wrap">

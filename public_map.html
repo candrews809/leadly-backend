@@ -142,12 +142,12 @@ async function addLead(btn) {
 }
 document.addEventListener("click", e => { const b = e.target.closest("button.addlead"); if (b) addLead(b); });
 document.getElementById("closeMap").addEventListener("click", () => {
-  const home = "https://useleadly.io/";
+  // Close leaves the map but stays on Leadly: never close the browser tab.
+  const dest = SIGNED_IN ? DASH_URL : "https://useleadly.io/";
   let sameSite = false;
   try { sameSite = !!document.referrer && new URL(document.referrer).host.endsWith("useleadly.io"); } catch (e) {}
   if (history.length > 1 && sameSite) { history.back(); return; }
-  if (history.length <= 1) { window.close(); }
-  setTimeout(() => { if (!window.closed) location.href = home; }, 250);
+  location.href = dest;
 });
 const BASE = "/page/leadly-map/";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -161,9 +161,10 @@ const map = L.map("map", { preferCanvas: true, worldCopyJump: true, minZoom: 2,
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
 const kfmt = n => n >= 1000 ? Math.round(n / 100) / 10 + "k" : String(n);
 function countryIcon(n, k) {
-  const size = Math.max(40, Math.min(78, 20 + Math.log10(n) * 12)) + (k > 1 ? 8 : 0);
+  // multi-country bubbles need room for the "N countries" line, however small the count
+  const size = k > 1 ? Math.max(64, Math.min(86, 28 + Math.log10(n) * 12)) : Math.max(40, Math.min(78, 20 + Math.log10(n) * 12));
   return L.divIcon({ className: "", iconSize: [size, size],
-    html: `<div class="cmark" style="width:${size}px;height:${size}px;flex-direction:column;line-height:1.05">${kfmt(n)}${k > 1 ? `<small style="font-size:10px;font-weight:600">${k} countries</small>` : ""}</div>` });
+    html: `<div class="cmark" style="width:${size}px;height:${size}px;flex-direction:column;line-height:1.1;text-align:center">${kfmt(n)}${k > 1 ? `<small style="font-size:10px;font-weight:600;white-space:nowrap;margin-top:1px">${k} countries</small>` : ""}</div>` });
 }
 // Country bubbles that would overlap (most of Europe at world zoom) merge into one bubble
 // with the combined count; clicking it zooms in until they separate.

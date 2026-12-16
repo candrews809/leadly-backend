@@ -58,10 +58,10 @@
     <a class="cta" id="cta" href="https://useleadly.io/signup-page">Get your free Leadly page</a>
   </header>
   <div class="filters">
-    <select id="fCountry"><option value="">Choose a country…</option></select>
-    <input id="q" placeholder="Search business, category or town…" disabled>
-    <select id="fCat" disabled><option value="">All categories</option></select>
-    <select id="fPhone" disabled><option value="">Phone: any</option><option value="yes">Has a phone number</option></select>
+    <select id="fCountry"><option value="">Global</option></select>
+    <input id="q" placeholder="Search business, category or town…">
+    <select id="fCat"><option value="">All categories</option></select>
+    <select id="fPhone"><option value="">Phone: any</option><option value="yes">Has a phone number</option></select>
   </div>
   <div id="status">Loading…</div>
   <div id="list"></div>
@@ -125,7 +125,7 @@ async function addLead(btn) {
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token() },
       body: JSON.stringify({
         name, email: "", phone: phone || "", website: safeUrl(web),
-        address: [city, region, current].filter(Boolean).join(", "),
+        address: [city, region, r.ctry || current].filter(Boolean).join(", "),
         lat, lng, message: "Added from the Leadly map" + (cat ? " · " + cat : ""), source: "public_map"
       })
     });
@@ -174,14 +174,47 @@ const overview = L.markerClusterGroup({ maxClusterRadius: 70, showCoverageOnHove
 const cluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 45 });
 map.addLayer(cluster);
 
-let INDEX = null, ROWS = [], current = "";
+let INDEX = null, ROWS = [], current = "", GLOBAL_ROWS = null, globalLoading = null;
 const cache = new Map();
+// pins are made only for rows a filter actually shows, so Global (390k+ rows) stays responsive
+const mk = x => x.m || (x.m = L.circleMarker([x.r[4], x.r[5]], { radius: 6, color: "#080808", weight: 1, fillColor: "#00e87a", fillOpacity: .9 }).bindPopup(() => popup(x.r), { maxWidth: 300 }));
+const toRow = (r, ctry) => { r.ctry = ctry; return { r, t: [r[0], r[1], r[2], r[3], ctry].join(" ").toLowerCase(), m: null }; };
+const filtersActive = () => !!($("q").value.trim() || $("fCat").value || $("fPhone").value);
+function fillCats(values) {
+  const cat = $("fCat"), keep = cat.value; cat.length = 1;
+  values.forEach(v => cat.add(new Option(v, v)));
+  cat.value = values.includes(keep) ? keep : "";
+}
+async function fetchCountry(c) {
+  let d = cache.get(c.file);
+  if (!d) { const r = await fetch(BASE + "data/" + c.file); if (!r.ok) throw new Error(r.status); d = await r.json(); cache.set(c.file, d); }
+  return d;
+}
+function loadGlobal() {
+  if (GLOBAL_ROWS) return Promise.resolve(GLOBAL_ROWS);
+  if (globalLoading) return globalLoading;
+  globalLoading = (async () => {
+    const list = INDEX.countries.slice(), out = []; let done = 0;
+    const worker = async () => {
+      while (list.length) {
+        const c = list.shift(), d = await fetchCountry(c);
+        d.rows.forEach(r => out.push(toRow(r, c.name)));
+        done++;
+        if (!current) $("status").textContent = `Loading every country… ${done} of ${INDEX.countries.length}`;
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    GLOBAL_ROWS = out; return out;
+  })();
+  globalLoading.catch(() => { globalLoading = null; });
+  return globalLoading;
+}
 
 function popup(r) {
   const [name, cat, city, region, , , phone, web] = r, w = safeUrl(web);
   return `<div class="pop"><h3>${esc(name)}</h3>
     <div class="k">${esc(cat || "Business")}</div>
-    <div>${esc([city, region].filter(Boolean).join(", ") || current)}</div>
+    <div>${esc([city, region, current ? "" : r.ctry].filter(Boolean).join(", ") || r.ctry || current)}</div>
     ${phone ? `<div>Phone: <a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a></div>` : ""}
     ${w ? `<div>Website: <a href="${esc(w)}" target="_blank" rel="noopener nofollow">${esc(host(w))}</a></div>` : ""}
     <div class="note">Public listing. Ask for the owner or manager.</div>
@@ -205,38 +238,50 @@ function countryList() {
 async function loadCountry(name) {
   current = name;
   cluster.clearLayers(); ROWS = [];
-  ["q", "fCat", "fPhone"].forEach(id => $(id).disabled = !name);
-  if (!name) { overview.addTo(map); map.setView([25, 0], 2); countryList(); setStatus(); return; }
+  if (!name) { fillCats((INDEX.cats || []).map(x => x[0])); map.setView([25, 0], 2); return renderGlobal(); }
   const c = INDEX.countries.find(x => x.name === name); if (!c) return;
   $("status").textContent = `Loading ${name}…`;
   try {
-    let d = cache.get(c.file);
-    if (!d) { const r = await fetch(BASE + "data/" + c.file); if (!r.ok) throw new Error(r.status); d = await r.json(); cache.set(c.file, d); }
+    const d = await fetchCountry(c);
     if (current !== name) return;   // the visitor switched country while this was loading
-    ROWS = d.rows.map(r => ({ r, t: [r[0], r[1], r[2], r[3]].join(" ").toLowerCase(),
-      m: L.circleMarker([r[4], r[5]], { radius: 6, color: "#080808", weight: 1, fillColor: "#00e87a", fillOpacity: .9 }).bindPopup(() => popup(r), { maxWidth: 300 }) }));
-    const cat = $("fCat"); cat.length = 1;
-    [...new Set(d.rows.map(r => r[1]).filter(Boolean))].sort().forEach(v => cat.add(new Option(v, v)));
+    ROWS = d.rows.map(r => toRow(r, name));
+    fillCats([...new Set(d.rows.map(r => r[1]).filter(Boolean))].sort());
     map.removeLayer(overview);
     map.fitBounds(c.bbox, { padding: [20, 20], maxZoom: 9 });
     render();
   } catch (e) { $("status").textContent = `Could not load ${name}. Please try again.`; }
 }
 
+// Global: no filter = the country bubbles; any filter = matching businesses from every country
+async function renderGlobal() {
+  if (!filtersActive()) {
+    cluster.clearLayers(); ROWS = []; LAST = [];
+    overview.addTo(map); countryList(); setStatus(); return;
+  }
+  try {
+    const rows = await loadGlobal();
+    if (current) return;   // the visitor picked a country while every country was loading
+    ROWS = rows; map.removeLayer(overview);
+    render();
+  } catch (e) { $("status").textContent = "Could not load every country. Please try again."; }
+}
+
 // Filters change -> rebuild the pins. Map moves -> only the list changes (rebuilding pins
 // mid-zoom would swap out the marker a list click is zooming to).
 let LAST = [], VIEW = [];
 function render() {
+  if (!current && ROWS !== GLOBAL_ROWS) return renderGlobal();
+  if (!current && !filtersActive()) return renderGlobal();
   const q = $("q").value.trim().toLowerCase(), cat = $("fCat").value, ph = $("fPhone").value;
   LAST = ROWS.filter(x => (!q || x.t.includes(q)) && (!cat || x.r[1] === cat) && (ph !== "yes" || x.r[6]));
-  cluster.clearLayers(); cluster.addLayers(LAST.map(x => x.m));
+  cluster.clearLayers(); cluster.addLayers(LAST.map(mk));
   renderList();
 }
 function renderList() {
   const b = map.getBounds();
-  VIEW = LAST.filter(x => b.contains(x.m.getLatLng()));
-  $("status").textContent = `${LAST.length.toLocaleString()} businesses in ${current} · ${VIEW.length.toLocaleString()} in view`;
-  $("list").innerHTML = VIEW.slice(0, 300).map((x, i) => `<div class="item" data-i="${i}"><b>${esc(x.r[0])}</b><small>${esc(x.r[1] || "Business")} · ${esc([x.r[2], x.r[3]].filter(Boolean).join(", ") || current)}${x.r[6] ? ' · <span class="ph">phone</span>' : ""}</small></div>`).join("")
+  VIEW = LAST.filter(x => b.contains([x.r[4], x.r[5]]));
+  $("status").textContent = `${LAST.length.toLocaleString()} businesses ${current ? "in " + current : "worldwide"} · ${VIEW.length.toLocaleString()} in view`;
+  $("list").innerHTML = VIEW.slice(0, 300).map((x, i) => `<div class="item" data-i="${i}"><b>${esc(x.r[0])}</b><small>${esc(x.r[1] || "Business")} · ${esc([x.r[2], x.r[3], current ? "" : x.r.ctry].filter(Boolean).join(", ") || x.r.ctry)}${x.r[6] ? ' · <span class="ph">phone</span>' : ""}</small></div>`).join("")
     + (VIEW.length > 300 ? `<div class="item"><small>Showing 300 of ${VIEW.length.toLocaleString()} in view. Zoom in or search to narrow it down.</small></div>` : "")
     + (!VIEW.length && LAST.length ? `<div class="item"><small>Nothing in this view. Zoom out or move the map.</small></div>` : "");
 }
@@ -249,7 +294,7 @@ $("list").addEventListener("click", e => {
   holdList = true;   // keep the list in place while we zoom to the pin
   // Open a standalone popup at the business's spot. This works whether the pin is alone,
   // clustered, or stacked with others at the same address (where cluster callbacks never fire).
-  const ll = x.m.getLatLng();
+  const ll = L.latLng(x.r[4], x.r[5]);
   map.closePopup();
   map.once("moveend", () => {
     L.popup({ maxWidth: 300 }).setLatLng(ll).setContent(popup(x.r)).openOn(map);
@@ -266,12 +311,13 @@ $("fCat").addEventListener("change", render);
 $("fPhone").addEventListener("change", render);
 $("fCountry").addEventListener("change", e => loadCountry(e.target.value));
 let mv = null;
-map.on("moveend", () => { if (current && !holdList) { clearTimeout(mv); mv = setTimeout(renderList, 150); } });
+map.on("moveend", () => { if ((current || LAST.length) && !holdList) { clearTimeout(mv); mv = setTimeout(renderList, 150); } });
 
 fetch(BASE + "index.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(ix => {
   INDEX = ix;
   $("upd").textContent = ix.updated;
   ix.countries.slice().sort((a, b) => a.name.localeCompare(b.name)).forEach(c => $("fCountry").add(new Option(`${c.name} (${c.count.toLocaleString()})`, c.name)));
+  fillCats((ix.cats || []).map(x => x[0]));
   showOverview(); setStatus();
 }).catch(() => { $("status").textContent = "The map data could not load. Please refresh."; });
 </script>

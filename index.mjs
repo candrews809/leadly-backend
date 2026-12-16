@@ -1034,6 +1034,11 @@ nav{position:sticky;top:0;z-index:100;background:rgba(10,10,12,0.86);backdrop-fi
 .lead-card{cursor:pointer}
 .lead-open-hint{position:absolute;right:34px;bottom:16px;font-size:11px;color:#00e87a;opacity:0;transition:opacity .15s ease;letter-spacing:.02em}
 .lead-card:hover .lead-open-hint,.lead-card:focus-visible .lead-open-hint{opacity:.9}
+.prospect-card{cursor:pointer;position:relative}
+.prospect-card:focus-visible{outline:1px solid rgba(0,232,122,0.5);outline-offset:-1px}
+.p-open-hint{font-size:11px;color:#00e87a;opacity:0;transition:opacity .15s ease;letter-spacing:.02em;margin-top:4px}
+.prospect-card:hover .p-open-hint,.prospect-card:focus-visible .p-open-hint{opacity:.9}
+@media (hover:none){ .p-open-hint{opacity:.7} }
 .lead-loc{display:block;color:#9a9a9a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lead-detail{position:fixed;inset:0;z-index:500}
 .ld-backdrop{position:absolute;inset:0;background:rgba(0,0,0,0.6);opacity:0;transition:opacity .2s ease}
@@ -1265,6 +1270,7 @@ function isProspect(l) { return l.source === 'prospect_search' || l.message === 
 function leadPlace(l) { return l.location || l.address || (l.geo && l.geo.label) || ''; }
 function leadById(id) {
   const m = function (x) { return String(x._id) === String(id); };
+  if (previewLead && String(previewLead._id) === String(id)) return previewLead;
   return allLeads.find(m) || mapLeads.find(m);
 }
 
@@ -1297,6 +1303,11 @@ function leadCardHtml(l, i) {
 function leadSummary(l) {
   const name = '<strong>' + esc(l.name || 'This lead') + '</strong>';
   let s;
+  if (l.preview) {
+    s = name + ' is a search result you haven&#39;t saved yet' + (l.address ? ', located at ' + esc(l.address) : '') + '. ';
+    s += 'Google doesn&#39;t list owners or managers, so add it as a lead, then call the main line and ask for the owner or manager.';
+    return s;
+  }
   if (isProspect(l)) {
     s = name + ' is a business you added from lead search' + (l.address ? ', located at ' + esc(l.address) : '') + '. ';
     s += 'Google doesn&#39;t list owners or managers, so the person in charge isn&#39;t on file yet. ';
@@ -1323,13 +1334,15 @@ function openLead(id) {
     return '<div class="ld-row"><div class="ld-key">' + key + '</div><div class="ld-val">' + (val || '<span class="ld-missing">Not on file</span>') + '</div></div>';
   }
   const webLabel = String(l.website || '').replace(/^https?:[/][/](www[.])?/i, '').replace(/[/]$/, '');
+  const pill = l.preview ? 'Search result' : (prospect ? 'Lead search' : 'Your lead page');
+  const when = l.preview ? (l.detailsLoading ? 'Loading details…' : 'Not saved yet') : 'Added ' + fmtDate(l.timestamp);
   const h =
     '<div class="ld-backdrop" data-close="1"></div>' +
     '<aside class="ld-panel" role="dialog" aria-modal="true" aria-labelledby="ld-title">' +
       '<div class="ld-head">' +
         '<div class="lead-avatar ld-avatar">' + esc((l.name || '?').charAt(0).toUpperCase()) + '</div>' +
         '<div class="ld-titles"><div class="ld-title" id="ld-title">' + esc(l.name || 'Unknown') + '</div>' +
-        '<div class="ld-sub"><span class="ld-pill">' + (prospect ? 'Lead search' : 'Your lead page') + '</span><span>Added ' + fmtDate(l.timestamp) + '</span></div></div>' +
+        '<div class="ld-sub"><span class="ld-pill">' + pill + '</span><span>' + when + '</span></div></div>' +
         '<button class="ld-close" data-close="1" aria-label="Close">✕</button>' +
       '</div>' +
       '<div class="ld-body">' +
@@ -1339,14 +1352,19 @@ function openLead(id) {
           row('Email', l.email ? '<a href="mailto:' + esc(l.email) + '">' + esc(l.email) + '</a>' : '') +
           (web ? row('Website', '<a href="' + esc(web) + '" target="_blank" rel="noopener">' + esc(webLabel) + '</a>') : '') +
           row(prospect ? 'Address' : 'Location', esc(place)) +
+          (l.rating ? row('Rating', esc(l.rating) + '/5') : '') +
         '</div></section>' +
         '<div class="ld-actions">' +
-          (tel ? '<a class="ld-btn primary" href="tel:' + esc(tel) + '">Call</a>' : '<span class="ld-btn primary disabled">Call</span>') +
-          (l.email ? '<a class="ld-btn" href="mailto:' + esc(l.email) + '">Email</a>'
-            : (web ? '<button class="ld-btn" data-find="' + esc(l._id) + '">Find email</button>' : '<span class="ld-btn disabled">Email</span>')) +
+          (l.preview
+            ? '<button class="ld-btn primary" data-addp="' + esc(l.pIndex) + '">Add lead</button>' +
+              (tel ? '<a class="ld-btn" href="tel:' + esc(tel) + '">Call</a>' : '<span class="ld-btn disabled">Call</span>')
+            : (tel ? '<a class="ld-btn primary" href="tel:' + esc(tel) + '">Call</a>' : '<span class="ld-btn primary disabled">Call</span>') +
+              (l.email ? '<a class="ld-btn" href="mailto:' + esc(l.email) + '">Email</a>'
+                : (web ? '<button class="ld-btn" data-find="' + esc(l._id) + '">Find email</button>' : '<span class="ld-btn disabled">Email</span>'))) +
         '</div>' +
         '<section><div class="ld-label">On the map</div><div class="ld-map-wrap"><div class="ld-map ld-map-loading">Loading map…</div>' +
-        '<button class="ld-map-expand" data-fullmap="' + esc(l._id) + '" title="See all your leads on a full-screen map">Full map</button></div><div class="ld-map-note"></div></section>' +
+        (l.preview ? '' : '<button class="ld-map-expand" data-fullmap="' + esc(l._id) + '" title="See all your leads on a full-screen map">Full map</button>') +
+        '</div><div class="ld-map-note"></div></section>' +
       '</div>' +
     '</aside>';
   const wrap = document.createElement('div');
@@ -1359,6 +1377,8 @@ function openLead(id) {
     if (f) findEmailFromPanel(f);
     const fm = e.target.closest('[data-fullmap]');
     if (fm) openLeadsMap(fm.getAttribute('data-fullmap'));
+    const ap = e.target.closest('[data-addp]');
+    if (ap) addFromPanel(ap);
   });
   document.body.appendChild(wrap);
   document.body.style.overflow = 'hidden';
@@ -1404,6 +1424,11 @@ function mapEmpty(title, sub) {
 function showLeadMap(l) {
   const g = l.geo;
   if (g && typeof g.lat === 'number' && typeof g.lng === 'number') { drawLeadMap(l, g); return; }
+  if (l.preview) {
+    if (l.detailsLoading) return;
+    mapEmpty('No map location from Google for this business.', esc(l.address || ''));
+    return;
+  }
   if (!l.location && !l.address) {
     mapEmpty('No location on file for this lead.', isProspect(l) ? '' : 'New leads from your page show a City/ZIP or an approximate area here.');
     return;
@@ -1433,7 +1458,7 @@ function drawLeadMap(l, g) {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
     }).addTo(leadMap);
-    leadMap.on('click', function () { openLeadsMap(id); });
+    if (!l.preview) leadMap.on('click', function () { openLeadsMap(id); });
     if (approx) {
       L.circle([g.lat, g.lng], { radius: 8000, color: '#00e87a', weight: 1.5, fillColor: '#00e87a', fillOpacity: 0.12 }).addTo(leadMap);
     } else {
@@ -1693,6 +1718,8 @@ function locateMissing(gen) {
   next(0);
 }
 document.addEventListener('click', function (e) {
+  const pc = e.target.closest ? e.target.closest('.prospect-card') : null;
+  if (pc && !e.target.closest('a,button,input')) { openProspect(Number(pc.getAttribute('data-pi'))); return; }
   const card = e.target.closest ? e.target.closest('.lead-card') : null;
   if (!card || e.target.closest('a,button,input')) return;
   openLead(card.getAttribute('data-id'));
@@ -1701,6 +1728,11 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && leadPanel) { closeLead(); return; }
   if (e.key === 'Escape' && fullMap) { closeLeadsMap(); return; }
   if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('fm-item')) { openLead(e.target.getAttribute('data-id')); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('prospect-card')) {
+    e.preventDefault();
+    openProspect(Number(e.target.getAttribute('data-pi')));
+    return;
+  }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('lead-card')) {
     e.preventDefault();
     openLead(e.target.getAttribute('data-id'));
@@ -1965,13 +1997,14 @@ async function fetchProspectPage(isFirst) {
 function renderProspects() {
   const box = document.getElementById('prospect-results');
   const cards = window._prospects.map((p, i) => {
-    const added = allLeads.some(l => l.name === p.name && l.address === p.address);
-    return \`<div class="prospect-card">
+    const added = !!savedLeadFor(p);
+    return \`<div class="prospect-card" data-pi="\${i}" tabindex="0" title="View details">
       <div class="prospect-info">
-        <div class="p-name">\${p.name}</div>
-        <div class="p-addr">\${p.address || ''}</div>
-        \${p.phone ? \`<div class="p-phone">\${p.phone}</div>\` : ''}
-        \${p.rating ? \`<div class="p-phone">Rating: \${p.rating}/5</div>\` : ''}
+        <div class="p-name">\${esc(p.name)}</div>
+        <div class="p-addr">\${esc(p.address || '')}</div>
+        \${p.phone ? \`<div class="p-phone">\${esc(p.phone)}</div>\` : ''}
+        \${p.rating ? \`<div class="p-phone">Rating: \${esc(p.rating)}/5</div>\` : ''}
+        <div class="p-open-hint">View details &rarr;</div>
       </div>
       <button class="add-lead-btn" id="add-\${i}" onclick="addProspect(\${i})" \${added ? 'disabled' : ''}>\${added ? 'Added' : 'Add lead'}</button>
     </div>\`;
@@ -2017,6 +2050,8 @@ async function addProspect(i) {
         website: website,
         lat: lat,
         lng: lng,
+        placeId: p.placeId || '',
+        rating: p.rating || null,
         message: 'Added from lead search',
         businessSlug: localStorage.getItem('leadly_slug') || 'get-leadly',
         source: 'prospect_search'
@@ -2031,17 +2066,72 @@ async function addProspect(i) {
       } else {
         toast(saveData.error || 'Could not add lead');
       }
-      return;
+      return null;
     }
     btn.textContent = 'Added';
     toast('Lead added!');
     bumpStats(1);
-    allLeads.unshift({ _id: saveData.id, name: p.name, email: '', phone: phone, address: address, website: website, message: 'Added from lead search', source: 'prospect_search', geo: saveData.geo || null, timestamp: new Date() });
+    allLeads.unshift({ _id: saveData.id, name: p.name, email: '', phone: phone, address: address, website: website, placeId: p.placeId || '', rating: p.rating || null, searchAddress: p.address || '', message: 'Added from lead search', source: 'prospect_search', geo: saveData.geo || null, timestamp: new Date() });
     refreshLeadList();
+    return saveData.id;
   } catch(e) {
     btn.disabled = false; btn.textContent = 'Add lead';
     toast('Failed to add lead');
+    return null;
   }
+}
+
+// ── click a search result to see it before (or after) adding it ──────────
+// No backslashes in this block: it lives inside a server-side template string.
+let previewLead = null;
+
+function savedLeadFor(p) {
+  if (!p) return null;
+  const street = String(p.address || '').split(',')[0].trim().toLowerCase();
+  return allLeads.find(function (l) {
+    if (p.placeId && l.placeId && l.placeId === p.placeId) return true;
+    if (l.name !== p.name) return false;
+    if (l.address === p.address || l.searchAddress === p.address) return true;
+    return !!street && String(l.address || '').toLowerCase().indexOf(street) === 0;
+  }) || null;
+}
+
+function openProspect(i) {
+  const p = (window._prospects || [])[i];
+  if (!p) return;
+  const saved = savedLeadFor(p);
+  if (saved) { previewLead = null; openLead(saved._id); return; }
+  const l = { _id: 'preview-' + i, pIndex: i, preview: true, source: 'prospect_search', name: p.name, address: p.address || '',
+    phone: p.phone || '', website: '', rating: p.rating || null, placeId: p.placeId || '', geo: null, detailsLoading: !!p.placeId };
+  if (p._details) { Object.assign(l, p._details); l.detailsLoading = false; }
+  previewLead = l;
+  openLead(l._id);
+  if (!l.detailsLoading) return;
+  fetch(API + '/place-details?placeId=' + encodeURIComponent(p.placeId), { headers: { Authorization: 'Bearer ' + token } })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      const det = {};
+      if (d.phone) det.phone = d.phone;
+      if (d.website) det.website = d.website;
+      if (d.address) det.address = d.address;
+      if (typeof d.lat === 'number' && typeof d.lng === 'number') det.geo = { lat: d.lat, lng: d.lng, source: 'address' };
+      p._details = det;
+      Object.assign(l, det);
+    })
+    .catch(function () {})
+    .then(function () {
+      l.detailsLoading = false;
+      if (previewLead === l && currentLeadId === l._id) openLead(l._id);
+    });
+}
+
+async function addFromPanel(btn) {
+  const i = Number(btn.getAttribute('data-addp'));
+  btn.disabled = true;
+  btn.textContent = 'Adding…';
+  const id = await addProspect(i);
+  if (id) { previewLead = null; openLead(id); }
+  else { btn.disabled = false; btn.textContent = 'Add lead'; }
 }
 
 // ── add one lead / import a file / export ────────────────────────────────

@@ -1211,6 +1211,7 @@ async function init() {
   window._stats = { total: d.leadCount ?? 0, month: d.leadsThisMonth ?? 0, cap: d.cap ?? 50 };
   renderDashboard(d);
   renderStats();
+  loadSavedIndex();
   if (d.trialLocked) {
     showTrialLock();
   } else if (d.trialEndsAt) {
@@ -1271,7 +1272,18 @@ function leadPlace(l) { return l.location || l.address || (l.geo && l.geo.label)
 function leadById(id) {
   const m = function (x) { return String(x._id) === String(id); };
   if (previewLead && String(previewLead._id) === String(id)) return previewLead;
-  return allLeads.find(m) || mapLeads.find(m);
+  return allLeads.find(m) || mapLeads.find(m) || dbLeads.find(m);
+}
+
+// Every saved lead from the database (up to 2,000, same source as the map), so
+// lead search knows a business is already saved even when it is older than the
+// 20 newest leads the dashboard ships.
+let dbLeads = [];
+function loadSavedIndex() {
+  return fetchMapLeads().then(function (list) {
+    dbLeads = list || [];
+    if (window._prospects && window._prospects.length && document.getElementById('prospect-results')) renderProspects();
+  });
 }
 
 function leadCardHtml(l, i) {
@@ -1429,7 +1441,7 @@ function showLeadMap(l) {
     mapEmpty('No map location from Google for this business.', esc(l.address || ''));
     return;
   }
-  if (!l.location && !l.address) {
+  if (!l.location && !l.address && !l.placeId) {
     mapEmpty('No location on file for this lead.', isProspect(l) ? '' : 'New leads from your page show a City/ZIP or an approximate area here.');
     return;
   }
@@ -1454,6 +1466,7 @@ function drawLeadMap(l, g) {
     box.innerHTML = '';
     const approx = g.source === 'ip';
     leadMap = L.map(box, { scrollWheelZoom: false }).setView([g.lat, g.lng], approx ? 10 : 15);
+    leadMap.attributionControl.setPrefix(false);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
@@ -1592,7 +1605,7 @@ function closeLeadsMap(immediate) {
 function buildFullMap(focusId, gen) {
   const box = fullMap.querySelector('.fm-map');
   fmMap = L.map(box, { worldCopyJump: true, attributionControl: false }).setView([39.5, -98.35], 4);
-  L.control.attribution({ position: isPhoneView() ? 'topright' : 'bottomright' }).addTo(fmMap);
+  L.control.attribution({ position: isPhoneView() ? 'topright' : 'bottomright', prefix: false }).addTo(fmMap);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
@@ -1609,7 +1622,8 @@ function buildFullMap(focusId, gen) {
   fmMap.addLayer(fmCluster);
   fmMarkers = {};
   mapLeads.forEach(function (l) { if (hasGeo(l)) addFmMarker(l); });
-  fmAutoFit = Object.keys(fmMarkers).length === 0;
+  // Keep zooming out to fit pins as they are placed, until the user drags or a lead is focused.
+  fmAutoFit = !focusId;
   fitFullMap(focusId);
   fmMap.on('moveend', renderFmList);
   fmMap.on('dragstart', function () { fmAutoFit = false; });
@@ -1634,7 +1648,8 @@ function addFmMarker(l) {
 
 function fitFullMap(focusId) {
   if (!fmMap) return;
-  const pad = { paddingTopLeft: [30, 60], paddingBottomRight: [30, isPhoneView() ? 180 : 30], maxZoom: 13 };
+  // animate:false so a fit started while pins are still arriving is never lost mid-animation
+  const pad = { paddingTopLeft: [30, 60], paddingBottomRight: [30, isPhoneView() ? 180 : 30], maxZoom: 13, animate: false };
   const f = focusId && fmMarkers[String(focusId)];
   if (f) {
     fmMap.setView(f.getLatLng(), 15, { animate: false });
@@ -1689,7 +1704,13 @@ function renderFmList() {
 // Places leads that have an address/City-ZIP but no pin yet, one at a time,
 // so the free geocoder is never flooded. Leads it already failed on are skipped.
 function locateMissing(gen) {
-  const todo = mapLeads.filter(function (l) { return !hasGeo(l) && (l.location || l.address) && !l.geoMissAt; }).slice(0, 25);
+  // Lead-search leads (Google place ID) go first: they are exact and fast.
+  // A lookup that failed more than 7 days ago gets one more try.
+  const RETRY_MS = 7 * 24 * 3600 * 1000;
+  const todo = mapLeads.filter(function (l) {
+    if (hasGeo(l) || !(l.placeId || l.location || l.address)) return false;
+    return !l.geoMissAt || (Date.now() - new Date(l.geoMissAt).getTime()) > RETRY_MS;
+  }).sort(function (a, b) { return (b.placeId ? 1 : 0) - (a.placeId ? 1 : 0); }).slice(0, 300);
   const status = function (t) { if (gen === fmGen && fullMap) fullMap.querySelector('.fm-status').textContent = t; };
   function next(i) {
     if (gen !== fmGen) return;
@@ -1713,7 +1734,7 @@ function locateMissing(gen) {
         }
       })
       .catch(function () {})
-      .then(function () { setTimeout(function () { next(i + 1); }, 250); });
+      .then(function () { setTimeout(function () { next(i + 1); }, l.placeId ? 150 : 1100); });
   }
   next(0);
 }
@@ -1872,6 +1893,7 @@ async function deleteLead(id, btn) {
     const data = await res.json();
     if (data.success) {
       allLeads = allLeads.filter(l => String(l._id) !== String(id));
+      dbLeads = dbLeads.filter(l => String(l._id) !== String(id));
       card.remove();
       toast('Lead deleted');
       // Counters track leads captured, not leads kept — deleting doesn't refund quota.
@@ -2088,7 +2110,7 @@ let previewLead = null;
 function savedLeadFor(p) {
   if (!p) return null;
   const street = String(p.address || '').split(',')[0].trim().toLowerCase();
-  return allLeads.find(function (l) {
+  return allLeads.concat(dbLeads).find(function (l) {
     if (p.placeId && l.placeId && l.placeId === p.placeId) return true;
     if (l.name !== p.name) return false;
     if (l.address === p.address || l.searchAddress === p.address) return true;
@@ -2169,6 +2191,7 @@ async function reloadLeads() {
     window._stats = { total: d.leadCount ?? 0, month: d.leadsThisMonth ?? 0, cap: d.cap ?? 50 };
     renderStats();
     refreshLeadList();
+    loadSavedIndex();
   } catch (e) { /* list refreshes on next load */ }
 }
 function limitMsg(d) { return 'Monthly limit reached (' + d.used + '/' + d.cap + '). Upgrade to add more'; }
@@ -2790,10 +2813,28 @@ function addressVariants(full) {
   return out;
 }
 
-// City/ZIP the visitor typed -> address on file -> approximate visitor IP.
+// Lead-search leads carry a Google place ID, which gives the business's exact pin.
+async function placeGeo(placeId) {
+  const key = process.env.GOOGLE_PLACES_API_KEY;
+  if (!key || !placeId) return null;
+  const r = await fetch("https://maps.googleapis.com/maps/api/place/details/json?place_id=" + encodeURIComponent(placeId) + "&fields=geometry,formatted_address&key=" + key, {
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!r.ok) return null;
+  const j = await r.json();
+  const lat = Number(j?.result?.geometry?.location?.lat), lng = Number(j?.result?.geometry?.location?.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
+  return { lat, lng, label: String(j.result.formatted_address || "").slice(0, 160), source: "address", approx: false };
+}
+
+// Google place ID -> City/ZIP the visitor typed -> address on file -> approximate visitor IP.
 // Only coordinates and a place label are stored, never the IP itself.
 async function resolveLeadGeo(lead, ip) {
   try {
+    if (lead.placeId) {
+      const g = await placeGeo(String(lead.placeId));
+      if (g) return lead.address ? { ...g, label: String(lead.address).slice(0, 160) } : g;
+    }
     if (lead.location) {
       const g = await geocodeText(String(lead.location).slice(0, 120));
       if (g) return { ...g, label: String(lead.location).slice(0, 120), source: "form", approx: false };
@@ -3351,7 +3392,7 @@ const server = createServer(async (req, res) => {
     try {
       const database = await getDb();
       const leads = await database.collection("leads")
-        .find({ businessSlug: user.slug }, { projection: { name: 1, email: 1, phone: 1, website: 1, address: 1, location: 1, message: 1, source: 1, geo: 1, geoMissAt: 1, timestamp: 1 } })
+        .find({ businessSlug: user.slug }, { projection: { name: 1, email: 1, phone: 1, website: 1, address: 1, location: 1, message: 1, source: 1, placeId: 1, rating: 1, searchAddress: 1, geo: 1, geoMissAt: 1, timestamp: 1 } })
         .sort({ timestamp: -1 }).limit(2000).toArray();
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ leads }));
@@ -3375,7 +3416,7 @@ const server = createServer(async (req, res) => {
       if (!lead) { res.writeHead(404, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Lead not found" })); return; }
       let geo = lead.geo || null;
       if (!geo) {
-        geo = await resolveLeadGeo({ location: lead.location, address: lead.address }, null);
+        geo = await resolveLeadGeo({ placeId: lead.placeId, location: lead.location, address: lead.address }, null);
         if (geo) await database.collection("leads").updateOne({ _id: lead._id }, { $set: { geo }, $unset: { geoMissAt: "" } });
         else await database.collection("leads").updateOne({ _id: lead._id }, { $set: { geoMissAt: new Date() } });
       }
@@ -3873,4 +3914,29 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`Leadly API running on port ${PORT}`);
   getDb().catch(console.error); // warm up connection
+  setTimeout(() => backfillLeadGeo().catch(err => console.error("Geo backfill error:", err.message)), 5000);
 });
+
+// Once per boot: pin saved leads that never got coordinates (insert-time lookups
+// that failed, or leads saved before pins existed). One at a time so the free
+// geocoder is never flooded; a lead that failed in the last 7 days is skipped.
+async function backfillLeadGeo() {
+  const database = await getDb();
+  const col = database.collection("leads");
+  const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000);
+  const todo = await col.find({
+    "geo.lat": { $not: { $type: "number" } },
+    $and: [
+      { $or: [{ placeId: { $nin: [null, ""] } }, { address: { $nin: [null, ""] } }, { location: { $nin: [null, ""] } }] },
+      { $or: [{ geoMissAt: { $exists: false } }, { geoMissAt: { $lt: weekAgo } }] },
+    ],
+  }, { projection: { placeId: 1, address: 1, location: 1 } }).limit(300).toArray();
+  let placed = 0;
+  for (const l of todo) {
+    const geo = await resolveLeadGeo({ placeId: l.placeId, location: l.location, address: l.address }, null);
+    if (geo) { await col.updateOne({ _id: l._id }, { $set: { geo }, $unset: { geoMissAt: "" } }); placed++; }
+    else await col.updateOne({ _id: l._id }, { $set: { geoMissAt: new Date() } });
+    await new Promise((ok) => setTimeout(ok, 1100)); // Nominatim allows 1 request/sec
+  }
+  if (todo.length) console.log(`Geo backfill: pinned ${placed} of ${todo.length} unmapped leads`);
+}

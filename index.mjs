@@ -732,6 +732,16 @@ nav{padding:16px 40px;border-bottom:1px solid rgba(255,255,255,0.08);display:fle
 .container{max-width:1200px;margin:0 auto;padding:40px 24px}
 .leads-columns{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
 @media(max-width:860px){.leads-columns{grid-template-columns:1fr;gap:20px}}
+.leads-right{display:flex;flex-direction:column;gap:24px;min-width:0}
+.leads-right>.section{margin-bottom:0}
+#prospect-results{max-height:480px;overflow-y:auto;overscroll-behavior:contain}
+#prospect-results:empty{max-height:none;overflow:visible}
+.map-embed-wrap{position:relative;border:1px solid rgba(255,255,255,0.08);border-radius:12px;overflow:hidden;background:#080808;height:640px}
+.map-embed-wrap iframe{display:block;width:100%;height:100%;border:0}
+.map-embed-full{color:#00e87a;font-size:13px;text-decoration:none;font-weight:600}
+.map-embed-full:hover{text-decoration:underline}
+@media(max-width:860px){.map-embed-wrap{height:520px}}
+@media(max-width:640px){.map-embed-wrap{height:460px}}
 @media(max-width:640px){
   nav{padding:14px 20px}
   .container{padding:24px 16px}
@@ -1668,6 +1678,7 @@ function renderDashboard(d) {
     <div class="no-results" id="no-results">No leads match your search.</div>
   </div>
 
+  <div class="leads-right">
   <div class="section">
     <div class="section-header">
       <h3>Find new leads</h3>
@@ -1678,6 +1689,17 @@ function renderDashboard(d) {
       <button class="search-go" onclick="findLeads()">Search</button>
     </div>
     <div id="prospect-results"></div>
+  </div>
+
+  <div class="section" id="map-embed-section">
+    <div class="section-header">
+      <h3>Lead map</h3>
+      <a class="map-embed-full" href="/page/leadly-map?mine=1" title="Open the Lead Map full screen">Full screen &#8599;</a>
+    </div>
+    <div class="map-embed-wrap">
+      <iframe id="map-embed" title="Leadly Lead Map: your saved leads and businesses near you" loading="lazy" src="/page/leadly-map?mine=1&amp;embed=1"></iframe>
+    </div>
+  </div>
   </div>
   </div>
 
@@ -2040,6 +2062,11 @@ async function reloadLeads() {
     loadSavedIndex();
   } catch (e) { /* list refreshes on next load */ }
 }
+// The embedded Lead Map posts this after "Add lead" / "Save to my leads" so the list updates in place.
+window.addEventListener('message', function (e) {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'leadly:lead-saved') return;
+  reloadLeads();
+});
 function limitMsg(d) { return 'Monthly limit reached (' + d.used + '/' + d.cap + '). Upgrade to add more'; }
 
 function openAddLead() {

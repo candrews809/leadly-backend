@@ -5,6 +5,7 @@ import { MongoClient, ObjectId } from "mongodb";
 import { readFile } from "fs/promises";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
+import { gzipSync } from "zlib";
 
 // ─── Public lead map (useleadly.io/page/leadly-map) ───────────────────────
 // Static files only: public_map.html + public-map/ (OpenStreetMap listings,
@@ -43,6 +44,25 @@ async function getUserFromToken(token) {
   if (!token) return null;
   const database = await getDb();
   return database.collection("users").findOne({ token });
+}
+// Admin is a flag set directly in the database (users.isAdmin === true).
+// No API route writes it, so an account cannot make itself admin.
+function isAdmin(user) {
+  return !!user && user.isAdmin === true;
+}
+// Private map layer (SalesHandy / agency / enriched contacts), uploaded to MongoDB by
+// ~/leadly/map/upload_private_layer.py. Never shipped as a static file.
+let privateLayerCache = { ver: null, gz: null, raw: null };
+async function loadPrivateLayer() {
+  const col = (await getDb()).collection("admin_private_layer");
+  const meta = await col.findOne({ _id: "meta" });
+  if (!meta) return null;
+  if (privateLayerCache.ver === meta.ver) return privateLayerCache;
+  const parts = await col.find({ ver: meta.ver, _id: { $ne: "meta" } }).sort({ n: 1 }).toArray();
+  const companies = parts.flatMap(p => p.companies);
+  const raw = Buffer.from(JSON.stringify({ ver: meta.ver, updated: meta.updated, stats: meta.stats, companies }));
+  privateLayerCache = { ver: meta.ver, raw, gz: gzipSync(raw) };
+  return privateLayerCache;
 }
 
 // ─── Slug ──────────────────────────────────────────────────────────────────
@@ -3186,6 +3206,34 @@ const server = createServer(async (req, res) => {
   if (req.method === "GET" && url === "/integrations-page") {
     res.writeHead(200, { "Content-Type": "text/html" });
     res.end(generateIntegrationsPage());
+    return;
+  }
+
+  // ── GET /api/admin/whoami · GET /api/admin/private-map ──────────────────
+  // Admin-only private layer for the lead map. 401 without a valid login,
+  // 403 for any account that is not admin. Never cached by browsers or proxies.
+  if (req.method === "GET" && (url === "/api/admin/whoami" || url === "/api/admin/private-map")) {
+    const tok  = req.headers.authorization?.replace("Bearer ", "");
+    const user = await getUserFromToken(tok);
+    const noStore = { "Content-Type": "application/json", "Cache-Control": "private, no-store" };
+    if (!user) { res.writeHead(401, noStore); res.end(JSON.stringify({ error: "Unauthorized" })); return; }
+    // whoami answers every signed-in account (admin true/false) so regular users get no console error
+    if (url === "/api/admin/whoami") { res.writeHead(200, noStore); res.end(JSON.stringify({ admin: isAdmin(user) })); return; }
+    if (!isAdmin(user)) { res.writeHead(403, noStore); res.end(JSON.stringify({ error: "Forbidden" })); return; }
+    try {
+      const layer = await loadPrivateLayer();
+      if (!layer) { res.writeHead(404, noStore); res.end(JSON.stringify({ error: "No private layer uploaded" })); return; }
+      if (/\bgzip\b/.test(req.headers["accept-encoding"] || "")) {
+        res.writeHead(200, { ...noStore, "Content-Encoding": "gzip", "Vary": "Accept-Encoding, Authorization" });
+        res.end(layer.gz);
+      } else {
+        res.writeHead(200, noStore);
+        res.end(layer.raw);
+      }
+    } catch (e) {
+      console.error("private layer error:", e.message);
+      res.writeHead(500, noStore); res.end(JSON.stringify({ error: "Could not load the private layer" }));
+    }
     return;
   }
 

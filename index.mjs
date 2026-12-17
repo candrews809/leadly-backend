@@ -52,7 +52,7 @@ function isAdmin(user) {
 }
 // Private map layer (SalesHandy / agency / enriched contacts), uploaded to MongoDB by
 // ~/leadly/map/upload_private_layer.py. Never shipped as a static file.
-let privateLayerCache = { ver: null, gz: null, raw: null };
+let privateLayerCache = { ver: null, gz: null, raw: null, byKey: null };
 async function loadPrivateLayer() {
   const col = (await getDb()).collection("admin_private_layer");
   const meta = await col.findOne({ _id: "meta" });
@@ -61,7 +61,8 @@ async function loadPrivateLayer() {
   const parts = await col.find({ ver: meta.ver, _id: { $ne: "meta" } }).sort({ n: 1 }).toArray();
   const companies = parts.flatMap(p => p.companies);
   const raw = Buffer.from(JSON.stringify({ ver: meta.ver, updated: meta.updated, stats: meta.stats, companies }));
-  privateLayerCache = { ver: meta.ver, raw, gz: gzipSync(raw) };
+  // byKey lets the save route look a contact up server-side, so the browser only ever sends ids
+  privateLayerCache = { ver: meta.ver, raw, gz: gzipSync(raw), byKey: new Map(companies.map(c => [c.key, c])) };
   return privateLayerCache;
 }
 
@@ -1564,47 +1565,10 @@ function fetchMapLeads() {
     .catch(function () { return allLeads.slice(); });
 }
 
+// The saved-leads map now lives on the Lead Map (one map for everyone). It opens there with
+// this account's saved leads switched on; a lead id zooms to that pin and opens it.
 function openLeadsMap(focusId) {
-  if (leadPanel) closeLead(true);
-  if (fullMap) closeLeadsMap(true);
-  const gen = ++fmGen;
-  const wrap = document.createElement('div');
-  wrap.className = 'fm';
-  wrap.id = 'full-map';
-  wrap.setAttribute('role', 'dialog');
-  wrap.setAttribute('aria-modal', 'true');
-  wrap.setAttribute('aria-label', 'Your leads on the map');
-  wrap.innerHTML =
-    '<div class="fm-head"><div class="fm-titles"><div class="fm-title">Your leads on the map</div><div class="fm-count">Loading your leads…</div></div>' +
-    '<button class="fm-close" data-fmclose="1">Close</button></div>' +
-    '<div class="fm-main"><div class="fm-map"></div><div class="fm-status"></div>' +
-    '<aside class="fm-list"><div class="fm-handle" data-fmtoggle="1"></div><div class="fm-list-head" data-fmtoggle="1">Loading…</div><div class="fm-items"></div></aside></div>';
-  wrap.addEventListener('click', function (e) {
-    if (e.target.closest('[data-fmclose]')) { closeLeadsMap(); return; }
-    if (e.target.closest('[data-fmtoggle]')) { wrap.querySelector('.fm-list').classList.toggle('expanded'); renderFmList(); return; }
-    const item = e.target.closest('.fm-item');
-    if (item) openLead(item.getAttribute('data-id'));
-  });
-  document.body.appendChild(wrap);
-  document.body.style.overflow = 'hidden';
-  fullMap = wrap;
-  requestAnimationFrame(function () { wrap.classList.add('open'); });
-  wrap.querySelector('.fm-close').focus();
-  Promise.all([loadLeaflet().then(loadCluster), fetchMapLeads()])
-    .then(function (r) {
-      if (gen !== fmGen) return;
-      mapLeads = r[1].map(function (l) {
-        const a = allLeads.find(function (x) { return String(x._id) === String(l._id); });
-        if (a && hasGeo(a) && !hasGeo(l)) l.geo = a.geo;
-        return l;
-      });
-      buildFullMap(focusId, gen);
-    })
-    .catch(function () {
-      if (gen !== fmGen || !fullMap) return;
-      fullMap.querySelector('.fm-count').textContent = 'The map could not load. Try again in a moment.';
-      fullMap.querySelector('.fm-list-head').textContent = '';
-    });
+  location.href = '/page/leadly-map?mine=1' + (focusId ? '&lead=' + encodeURIComponent(String(focusId)) : '');
 }
 
 function closeLeadsMap(immediate) {
@@ -1622,142 +1586,6 @@ function closeLeadsMap(immediate) {
   setTimeout(function () { w.remove(); }, 210);
 }
 
-function buildFullMap(focusId, gen) {
-  const box = fullMap.querySelector('.fm-map');
-  fmMap = L.map(box, { worldCopyJump: true, attributionControl: false }).setView([39.5, -98.35], 4);
-  L.control.attribution({ position: isPhoneView() ? 'topright' : 'bottomright', prefix: false }).addTo(fmMap);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
-  }).addTo(fmMap);
-  fmCluster = L.markerClusterGroup({
-    showCoverageOnHover: false,
-    maxClusterRadius: 50,
-    iconCreateFunction: function (c) {
-      const n = c.getChildCount();
-      const s = n < 10 ? 34 : (n < 100 ? 42 : 50);
-      return L.divIcon({ html: '<div class="fm-cluster" style="width:' + s + 'px;height:' + s + 'px">' + n + '</div>', className: '', iconSize: [s, s] });
-    }
-  });
-  fmMap.addLayer(fmCluster);
-  fmMarkers = {};
-  mapLeads.forEach(function (l) { if (hasGeo(l)) addFmMarker(l); });
-  // Keep zooming out to fit pins as they are placed, until the user drags or a lead is focused.
-  fmAutoFit = !focusId;
-  fitFullMap(focusId);
-  fmMap.on('moveend', renderFmList);
-  fmMap.on('dragstart', function () { fmAutoFit = false; });
-  setTimeout(function () { if (fmMap) fmMap.invalidateSize(); }, 220);
-  renderFmList();
-  locateMissing(gen);
-}
-
-function addFmMarker(l) {
-  const id = String(l._id);
-  if (fmMarkers[id] || !fmCluster) return;
-  const approx = l.geo.source === 'ip' || !!l.geo.approx;
-  const m = L.marker([l.geo.lat, l.geo.lng], {
-    icon: L.divIcon({ className: '', html: '<div class="fm-pin' + (approx ? ' approx' : '') + '"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }),
-    title: (l.name || 'Lead') + (approx ? ' (approximate area)' : ''),
-    alt: l.name || 'Lead'
-  });
-  m.on('click', function () { openLead(id); });
-  fmMarkers[id] = m;
-  fmCluster.addLayer(m);
-}
-
-function fitFullMap(focusId) {
-  if (!fmMap) return;
-  // animate:false so a fit started while pins are still arriving is never lost mid-animation
-  const pad = { paddingTopLeft: [30, 60], paddingBottomRight: [30, isPhoneView() ? 180 : 30], maxZoom: 13, animate: false };
-  const f = focusId && fmMarkers[String(focusId)];
-  if (f) {
-    fmMap.setView(f.getLatLng(), 15, { animate: false });
-    setTimeout(function () {
-      const el = f.getElement && f.getElement();
-      if (el && el.firstChild) el.firstChild.classList.add('hot');
-    }, 120);
-    return;
-  }
-  if (!Object.keys(fmMarkers).length) return;
-  const b = fmCluster.getBounds();
-  if (b.isValid()) fmMap.fitBounds(b, pad);
-}
-
-function fmItemHtml(l, sub) {
-  return '<div class="fm-item" tabindex="0" data-id="' + esc(l._id) + '">' +
-    '<div class="lead-avatar">' + esc((l.name || '?').charAt(0).toUpperCase()) + '</div>' +
-    '<div class="fm-item-txt"><div class="fm-item-name">' + esc(l.name || 'Unknown') + '</div>' +
-    '<div class="fm-item-sub">' + esc(sub) + '</div></div></div>';
-}
-
-function renderFmList() {
-  if (!fullMap || !fmMap) return;
-  const b = fmMap.getBounds();
-  const located = mapLeads.filter(hasGeo);
-  const noLoc = mapLeads.filter(function (l) { return !hasGeo(l); });
-  const inView = located.filter(function (l) { return b.contains([l.geo.lat, l.geo.lng]); });
-  fullMap.querySelector('.fm-count').innerHTML = mapLeads.length
-    ? located.length + ' of ' + mapLeads.length + ' leads mapped' + (noLoc.length ? ' &middot; ' + noLoc.length + ' with no location' : '')
-    : 'No saved leads yet';
-  fullMap.querySelector('.fm-list-head').innerHTML = located.length
-    ? '<strong>' + inView.length + '</strong> in this area' + (isPhoneView() ? (fullMap.querySelector('.fm-list').classList.contains('expanded') ? ' &middot; tap to shrink' : ' &middot; tap to expand') : ' &middot; move the map to update')
-    : 'No pins yet';
-  let h = '';
-  if (!mapLeads.length) {
-    h = '<div class="fm-empty">Leads you save show up here with a pin. Search for businesses or share your lead page to get started.</div>';
-  } else {
-    if (!located.length) h += '<div class="fm-empty">None of your leads have a location yet. Leads from lead search and new form leads with a City/ZIP get a pin automatically.</div>';
-    inView.slice(0, 150).forEach(function (l) {
-      const approx = l.geo.source === 'ip' || !!l.geo.approx;
-      h += fmItemHtml(l, (leadPlace(l) || l.geo.label || '') + (approx ? ' (approx.)' : ''));
-    });
-    if (inView.length > 150) h += '<div class="fm-empty">Zoom in to see the other ' + (inView.length - 150) + '.</div>';
-    if (noLoc.length) {
-      h += '<div class="fm-section">No location on file (' + noLoc.length + ')</div>';
-      noLoc.slice(0, 100).forEach(function (l) { h += fmItemHtml(l, l.phone || l.email || 'No location on file'); });
-    }
-  }
-  fullMap.querySelector('.fm-items').innerHTML = h;
-}
-
-// Places leads that have an address/City-ZIP but no pin yet, one at a time,
-// so the free geocoder is never flooded. Leads it already failed on are skipped.
-function locateMissing(gen) {
-  // Lead-search leads (Google place ID) go first: they are exact and fast.
-  // A lookup that failed more than 7 days ago gets one more try.
-  const RETRY_MS = 7 * 24 * 3600 * 1000;
-  const todo = mapLeads.filter(function (l) {
-    if (hasGeo(l) || !(l.placeId || l.location || l.address)) return false;
-    return !l.geoMissAt || (Date.now() - new Date(l.geoMissAt).getTime()) > RETRY_MS;
-  }).sort(function (a, b) { return (b.placeId ? 1 : 0) - (a.placeId ? 1 : 0); }).slice(0, 300);
-  const status = function (t) { if (gen === fmGen && fullMap) fullMap.querySelector('.fm-status').textContent = t; };
-  function next(i) {
-    if (gen !== fmGen) return;
-    if (i >= todo.length) { status(''); return; }
-    const left = todo.length - i;
-    status('Placing ' + left + ' more lead' + (left === 1 ? '' : 's') + ' on the map…');
-    const l = todo[i];
-    fetch(API + '/leads/' + encodeURIComponent(String(l._id)) + '/locate', { method: 'POST', headers: { Authorization: 'Bearer ' + token } })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (gen !== fmGen) return;
-        if (d && d.geo) {
-          l.geo = d.geo;
-          const a = allLeads.find(function (x) { return String(x._id) === String(l._id); });
-          if (a) a.geo = d.geo;
-          addFmMarker(l);
-          if (fmAutoFit) fitFullMap();
-          renderFmList();
-        } else {
-          l.geoMissAt = Date.now();
-        }
-      })
-      .catch(function () {})
-      .then(function () { setTimeout(function () { next(i + 1); }, l.placeId ? 150 : 1100); });
-  }
-  next(0);
-}
 document.addEventListener('click', function (e) {
   const pc = e.target.closest ? e.target.closest('.prospect-card') : null;
   if (pc && !e.target.closest('a,button,input')) { openProspect(Number(pc.getAttribute('data-pi'))); return; }
@@ -1829,8 +1657,7 @@ function renderDashboard(d) {
         <button class="lead-tool-btn" onclick="exportLeads()" title="Download all your leads as a CSV">Export</button>
       </div>
       <div class="lt-maps" role="group" aria-label="Maps">
-        <button id="leads-map-btn" class="map-open-btn" onclick="openLeadsMap()" title="See your saved leads on a full-screen map"\${allLeads.length ? '' : ' style="display:none"'}>&#128205; Map view</button>
-        <a class="map-all-btn" href="/page/leadly-map" title="Search every business on the Leadly map, not just your own leads">&#127758; Browse all leads</a>
+        <a id="leads-map-btn" class="map-open-btn" href="/page/leadly-map?mine=1" title="Your saved leads and every business on the Leadly map">&#128205; Lead Map</a>
       </div>
     </div>
     <div class="search-wrap">
@@ -2195,12 +2022,11 @@ function refreshLeadList() {
   document.getElementById('leads-list').innerHTML = allLeads.map(function (l, idx) { return leadCardHtml(l, idx); }).join('');
   syncLeadHeader();
 }
-// Keeps the "X total" label and the Map view button in step with allLeads.
+// Keeps the "X total" label in step with allLeads. The Lead Map button always shows:
+// it is the one map, with public businesses even before any lead is saved.
 function syncLeadHeader() {
   const totalEl = document.getElementById('leads-total');
   if (totalEl) totalEl.textContent = allLeads.length + ' total';
-  const mapBtn = document.getElementById('leads-map-btn');
-  if (mapBtn) mapBtn.style.display = allLeads.length ? '' : 'none';
 }
 async function reloadLeads() {
   try {
@@ -3234,6 +3060,69 @@ const server = createServer(async (req, res) => {
       console.error("private layer error:", e.message);
       res.writeHead(500, noStore); res.end(JSON.stringify({ error: "Could not load the private layer" }));
     }
+    return;
+  }
+
+  // ── POST /api/admin/private-map/save ────────────────────────────────────
+  // Admin-only: copy one private-layer contact into the admin's own saved leads.
+  // Body is { key, i } (company key + contact index); every lead field is read from the
+  // stored private layer, never from the browser. Exempt from the plan cap, sends no
+  // "new lead" email and fires no webhooks. Duplicate = same email (or phone with no email).
+  if (req.method === "POST" && url === "/api/admin/private-map/save") {
+    const noStore = { "Content-Type": "application/json", "Cache-Control": "private, no-store" };
+    const send = (code, obj) => { res.writeHead(code, noStore); res.end(JSON.stringify(obj)); };
+    const user = await getUserFromToken(req.headers.authorization?.replace("Bearer ", ""));
+    if (!user) { send(401, { error: "Unauthorized" }); req.resume(); return; }
+    if (!isAdmin(user)) { send(403, { error: "Forbidden" }); req.resume(); return; }
+    let body = "", tooBig = false;
+    req.on("data", c => { if (tooBig) return; body += c; if (body.length > 4096) { tooBig = true; send(413, { error: "Too large" }); } });
+    req.on("end", async () => {
+      if (tooBig) return;
+      try {
+        let key = null, i = -1;
+        try { const b = JSON.parse(body || "{}"); key = typeof b.key === "string" ? b.key : null; i = Number(b.i); } catch { key = null; }
+        if (!key || !Number.isInteger(i) || i < 0) return send(400, { error: "Bad request" });
+        const layer = await loadPrivateLayer();
+        const c = layer?.byKey?.get(key);
+        const p = c?.contacts?.[i];
+        if (!p) return send(404, { error: "Contact not found. Reload the private layer." });
+        if (p.dnc) return send(409, { error: "Marked do not contact", dnc: true });
+        const database = await getDb();
+        const e = normEmail(p.email), ph = normPhone(p.phone);
+        const existing = await database.collection("leads")
+          .find({ businessSlug: user.slug }, { projection: { email: 1, phone: 1 } }).toArray();
+        const dupe = existing.some(l => e ? normEmail(l.email) === e : (ph && normPhone(l.phone) === ph));
+        if (dupe) return send(200, { success: true, duplicate: true });
+        const where = [c.city, c.region, c.country].filter(Boolean).join(", ");
+        const role = [p.title, c.company].filter(Boolean).join(" at ");
+        const lead = {
+          name: String(p.name || c.company || "").slice(0, 160),
+          company: String(c.company || "").slice(0, 160),
+          email: String(p.email || "").slice(0, 200),
+          phone: String(p.phone || "").slice(0, 60),
+          website: String(c.website || "").slice(0, 300),
+          address: where.slice(0, 200),
+          message: ("Private map" + (role ? " · " + role : "") + (p.source ? " · " + p.source : "") +
+                    (p.sent?.at ? " · emailed " + p.sent.at : "")).slice(0, 500),
+          source: "private_map",
+          businessSlug: user.slug,
+          timestamp: new Date()
+        };
+        if (Number.isFinite(c.lat) && Number.isFinite(c.lon)) {
+          lead.geo = { lat: c.lat, lng: c.lon, label: where.slice(0, 160), source: "private_map", approx: c.precision !== "exact" };
+        }
+        // Seed the counters first (older accounts lack them), or bumping only allTime below would
+        // stop ensureCounters from ever seeding monthCount for this account.
+        await ensureCounters(database, user);
+        const r = await database.collection("leads").insertOne(lead);
+        // Admin saves are exempt from the monthly cap: count all-time only, not this month.
+        await database.collection("users").updateOne({ _id: user._id }, { $inc: { "stats.allTime": 1 } });
+        send(200, { success: true, id: r.insertedId });
+      } catch (err) {
+        console.error("private save error:", err.message);
+        send(500, { error: "Could not save this lead" });
+      }
+    });
     return;
   }
 

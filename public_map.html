@@ -45,6 +45,12 @@
   .pop .pc { border-top:1px solid #ddd; padding-top:5px; margin-top:6px; }
   .pop .dnc { color:#b3261e; font-weight:800; }
   .pop .sent { color:#0a8f4c; font-weight:600; }
+  #mineBox { display:none; align-items:center; gap:8px; padding:7px 8px; border:1px solid #1f4d7a; border-radius:6px; background:#0b1520; color:#9cc9ff; font-size:13px; cursor:pointer; }
+  #mineBox input { width:auto; margin:0; accent-color:#4da3ff; }
+  .cmark.mine { background:#4da3ff; box-shadow:0 0 0 3px rgba(77,163,255,.3); }
+  .pop .mtag { background:#4da3ff; }
+  .pop .psave, .pop .pc .done { margin-top:5px; padding:4px 9px; font-size:12px; }
+  .pop .pc .done { padding:0; }
   #closeMap { position:fixed; top:12px; right:12px; z-index:2000; display:flex; align-items:center; gap:6px; height:40px; padding:0 14px 0 12px; background:rgba(17,19,17,.92); color:var(--text); border:1px solid var(--line); border-radius:20px; font:600 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.45); }
   #closeMap .x { font-size:22px; line-height:1; margin-top:-2px; }
   #closeMap:hover, #closeMap:focus-visible { background:#1d211d; border-color:var(--green); outline:none; }
@@ -68,6 +74,7 @@
     <input id="q" placeholder="Search business, category or town…">
     <select id="fCat"><option value="">All categories</option></select>
     <select id="fPhone"><option value="">Contact: any</option><option value="phone">Has a phone number</option><option value="email">Has an email</option><option value="web">Has a website</option></select>
+    <label id="mineBox" title="Leads saved to your Leadly account"><input type="checkbox" id="fMine" checked> My saved leads</label>
     <label id="privBox" title="Admin only: your SalesHandy, agency and enriched contacts"><input type="checkbox" id="fPriv"> Private layer (admin)</label>
   </div>
   <div id="status">Loading…</div>
@@ -107,12 +114,7 @@ const isAdded = r => rowKeys(r).some(k => ADDED.has(k));
 const ROWREF = new Map();            // popup button id -> row
 let rowSeq = 0;
 const token = () => { try { return localStorage.getItem("leadly_token") || ""; } catch (e) { return ""; } };
-if (SIGNED_IN) {
-  fetch(API + "/leads/map", { headers: { Authorization: "Bearer " + token() } })
-    .then(r => { if (r.status === 401) { SESSION_OK = false; return null; } return r.ok ? r.json() : null; })
-    .then(d => { (d?.leads || []).forEach(l => keysFor(l.name, l.geo?.lat, l.geo?.lng, l.phone).forEach(k => ADDED.add(k))); })
-    .catch(() => {});
-}
+// The saved leads themselves (and the ADDED keys) load in the "My saved leads" section below.
 function addLeadHtml(r) {
   if (!SESSION_OK) return `<a class="go" href="${DASH_URL}">Sign in again to add leads</a>`;
   if (isAdded(r)) return `<span class="done">Added ✓ · <a href="${DASH_URL}">View</a></span>`;
@@ -144,6 +146,13 @@ async function addLead(btn) {
     }
     if (!res.ok || d.error) return fail("Could not add this lead. Please try again.");
     rowKeys(r).forEach(k => ADDED.add(k));
+    // Show it as a saved pin straight away (the row's coordinates are exact).
+    if (MINE && d.id) {
+      const l = { _id: d.id, name, email: r[8] || "", phone: phone || "", website: safeUrl(web),
+        address: [city, region, r.ctry || current].filter(Boolean).join(", "), message: "Added from the Leadly map" + (cat ? " · " + cat : ""),
+        source: "public_map", timestamp: new Date().toISOString(), geo: d.geo || { lat, lng, approx: false } };
+      MINE.unshift(l); addMine(l);
+    }
     btn.outerHTML = `<span class="done">Added ✓ · <a href="${DASH_URL}">View</a></span>`;
   } catch (e) { fail("Could not reach Leadly. Check your connection and try again."); }
 }
@@ -335,7 +344,7 @@ function privPopup(c) {
   const w = safeUrl(c.website);
   const where = [c.city, c.region, c.country].filter(Boolean).join(", ");
   const approx = c.precision && c.precision !== "exact" ? ` <small>(approximate pin: ${esc(c.precision)})</small>` : "";
-  const people = c.contacts.map(p => `<div class="pc">
+  const people = c.contacts.map((p, i) => `<div class="pc">
       ${p.name || p.title ? `<div><b>${esc(p.name || "")}</b>${p.title ? " · " + esc(p.title) : ""}</div>` : ""}
       ${p.email ? `<div>Email: <a href="mailto:${esc(p.email)}">${esc(p.email)}</a></div>` : ""}
       ${p.phone ? `<div>Phone: <a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a></div>` : ""}
@@ -343,6 +352,7 @@ function privPopup(c) {
       <div class="k">${esc(p.source || "")}</div>
       ${p.sent ? `<div class="sent">Emailed ${esc(p.sent.at || "")}</div>` : ""}
       ${p.dnc ? `<div class="dnc">DO NOT CONTACT</div>` : ""}
+      ${privSaveHtml(c, p, i)}
     </div>`).join("");
   return `<div class="pop"><span class="ptag">PRIVATE</span><h3>${esc(c.company)}</h3>
     ${c.industry ? `<div class="k">${esc(c.industry)}</div>` : ""}
@@ -389,6 +399,153 @@ let pt = null;
 $("fPriv").addEventListener("change", togglePrivate);
 $("fCountry").addEventListener("change", renderPrivate);
 $("q").addEventListener("input", () => { if ($("fPriv").checked) { clearTimeout(pt); pt = setTimeout(renderPrivate, 250); } });
+
+// "Save to my leads" on a private contact. Only the company key and contact index are sent;
+// the server reads every field from the stored private layer and refuses non-admin logins.
+function privSaveHtml(c, p, i) {
+  if (p.dnc) return `<button type="button" class="go psave" disabled title="Marked do not contact">Do not contact: not saveable</button>`;
+  if (!SESSION_OK) return "";
+  if (mineHas(p.email, p.phone)) return `<span class="done">Saved to my leads ✓</span>`;
+  return `<button type="button" class="go psave" data-k="${esc(c.key)}" data-i="${i}">Save to my leads</button>`;
+}
+async function savePrivate(btn) {
+  if (btn.disabled || !PRIV) return;
+  const i = +btn.dataset.i, c = PRIV.companies.find(x => x.key === btn.dataset.k), p = c?.contacts?.[i];
+  if (!c || !p) return;
+  btn.parentElement.querySelector(".err")?.remove();
+  btn.disabled = true; btn.textContent = "Saving…";
+  const fail = m => { btn.disabled = false; btn.textContent = "Save to my leads"; btn.insertAdjacentHTML("afterend", `<div class="err">${esc(m)}</div>`); };
+  try {
+    const res = await fetch(API + "/api/admin/private-map/save", { method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token() }, body: JSON.stringify({ key: c.key, i }) });
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 401) { SESSION_OK = false; return fail("Sign in again to save leads."); }
+    if (!res.ok || !d.success) return fail(d.error || "Could not save this lead. Please try again.");
+    if (!d.duplicate && MINE) {
+      const l = { _id: d.id, name: p.name || c.company, company: c.company, email: p.email || "", phone: p.phone || "",
+        website: c.website || "", address: [c.city, c.region, c.country].filter(Boolean).join(", "),
+        message: "Private map" + (p.title ? " · " + p.title + " at " + c.company : ""), source: "private_map",
+        timestamp: new Date().toISOString(), geo: { lat: c.lat, lng: c.lon, approx: c.precision !== "exact" } };
+      MINE.unshift(l); addMine(l);
+    }
+    btn.outerHTML = `<span class="done">${d.duplicate ? "Already in my leads ✓" : "Saved to my leads ✓"}</span>`;
+  } catch (e) { fail("Could not reach Leadly. Check your connection and try again."); }
+}
+document.addEventListener("click", e => { const b = e.target.closest("button.psave"); if (b) savePrivate(b); });
+
+// ── My saved leads (every signed-in account) ──────────────────────────────
+// This account's saved leads, from the same store as the dashboard. It replaced the
+// dashboard's separate map. Form leads are visitor-typed, so every field is escaped.
+const PARAMS = new URLSearchParams(location.search);
+map.createPane("minePane").style.zIndex = 450;   // saved pins draw above public and private pins
+const mineCluster = L.markerClusterGroup({ chunkedLoading: false, maxClusterRadius: 40,
+  iconCreateFunction: cl => L.divIcon({ className: "", iconSize: [34, 34],
+    html: `<div class="cmark mine" style="width:34px;height:34px">${kfmt(cl.getChildCount())}</div>` }) });
+let MINE = null;
+const MINE_MARK = new Map();
+const hasGeo = l => Number.isFinite(l?.geo?.lat) && Number.isFinite(l?.geo?.lng);
+const normEm = s => String(s || "").trim().toLowerCase().replace(/^mailto:/, "");
+const fmtDay = t => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
+function mineHas(email, phone) {
+  if (!MINE) return false;
+  const e = normEm(email), p = digits(phone);
+  return MINE.some(l => e ? normEm(l.email) === e : (p.length >= 7 && digits(l.phone) === p));
+}
+function minePopup(l) {
+  const w = safeUrl(l.website), approx = l.geo && (l.geo.approx || l.geo.source === "ip");
+  const place = l.location || l.address || l.geo?.label || "";
+  return `<div class="pop"><span class="ptag mtag">SAVED</span><h3>${esc(l.name || "Lead")}</h3>
+    ${place ? `<div>${esc(place)}${approx ? " <small>(approximate area)</small>" : ""}</div>` : ""}
+    ${l.phone ? `<div>Phone: <a href="tel:${esc(String(l.phone).replace(/[^\d+]/g, ""))}">${esc(l.phone)}</a></div>` : ""}
+    ${l.email ? `<div>Email: <a href="mailto:${esc(normEm(l.email))}">${esc(l.email)}</a></div>` : ""}
+    ${w ? `<div>Website: <a href="${esc(w)}" target="_blank" rel="noopener nofollow">${esc(host(w))}</a></div>` : ""}
+    ${l.message ? `<div class="note">${esc(String(l.message).slice(0, 200))}</div>` : ""}
+    ${fmtDay(l.timestamp) ? `<div class="k" style="margin-top:6px">Saved ${esc(fmtDay(l.timestamp))}</div>` : ""}
+    <a class="go" href="${DASH_URL}">Open your dashboard</a></div>`;
+}
+function mineMarker(l) {
+  const id = String(l._id);
+  let m = MINE_MARK.get(id);
+  if (!m) {
+    m = L.circleMarker([l.geo.lat, l.geo.lng], { pane: "minePane", radius: 9, color: "#ffffff", weight: 2, fillColor: "#4da3ff", fillOpacity: .95 })
+      .bindPopup(() => minePopup(l), { maxWidth: 300 });
+    MINE_MARK.set(id, m);
+  }
+  return m;
+}
+function mineMatch(l) {
+  const q = $("q").value.trim().toLowerCase();
+  return hasGeo(l) && (!q || [l.name, l.company, l.address, l.location, l.email, l.message].join(" ").toLowerCase().includes(q));
+}
+function mineLabel() {
+  const t = $("mineBox").lastChild;
+  if (!MINE) { t.textContent = " My saved leads · loading…"; return; }
+  const on = MINE.filter(hasGeo).length, off = MINE.length - on;
+  const shown = $("fMine").checked ? mineCluster.getLayers().length : on;
+  t.textContent = !MINE.length ? " My saved leads · none yet"
+    : ` My saved leads · ${shown.toLocaleString()} on the map` + (off ? ` · ${off.toLocaleString()} without a location` : "");
+}
+// Clears while still on the map (markercluster keeps old pins in memory once it is off the map).
+function renderMine() {
+  mineCluster.clearLayers();
+  if ($("fMine").checked && MINE) mineCluster.addLayers(MINE.filter(mineMatch).map(mineMarker));
+  mineLabel();
+}
+function addMine(l) {
+  if ($("fMine").checked && mineMatch(l)) mineCluster.addLayer(mineMarker(l));
+  mineLabel();
+}
+// ?lead=<id> zooms to that saved lead and opens it; ?mine=1 fits the map to every saved pin.
+function focusFromUrl() {
+  const id = PARAMS.get("lead");
+  const l = id && MINE.find(x => String(x._id) === id);
+  if (l && hasGeo(l)) {
+    map.setView([l.geo.lat, l.geo.lng], 15);
+    L.popup({ maxWidth: 300 }).setLatLng([l.geo.lat, l.geo.lng]).setContent(minePopup(l)).openOn(map);
+    return;
+  }
+  if (l) $("status").textContent = `${l.name || "That lead"} has no location on file yet.`;
+  if (PARAMS.get("mine") === "1") { const b = mineCluster.getBounds(); if (b.isValid()) map.fitBounds(b, { padding: [30, 30], maxZoom: 12 }); }
+}
+// Places saved leads that have an address or City/ZIP but no pin yet, one at a time so the
+// free geocoder is never flooded (moved here from the old dashboard map). Recent misses are skipped.
+function locateMissing() {
+  const RETRY = 7 * 24 * 3600 * 1000;
+  const todo = MINE.filter(l => !hasGeo(l) && (l.placeId || l.location || l.address) &&
+      (!l.geoMissAt || Date.now() - new Date(l.geoMissAt).getTime() > RETRY))
+    .sort((a, b) => (b.placeId ? 1 : 0) - (a.placeId ? 1 : 0)).slice(0, 300);
+  let i = 0;
+  const next = () => {
+    if (i >= todo.length || !SESSION_OK) return;
+    const l = todo[i++];
+    fetch(API + "/leads/" + encodeURIComponent(String(l._id)) + "/locate", { method: "POST", headers: { Authorization: "Bearer " + token() } })
+      .then(r => { if (r.status === 401) SESSION_OK = false; return r.ok ? r.json() : null; })
+      .then(d => { if (d?.geo) { l.geo = d.geo; addMine(l); } else l.geoMissAt = Date.now(); })
+      .catch(() => {})
+      .then(() => setTimeout(next, l.placeId ? 150 : 1100));
+  };
+  next();
+}
+function loadMine() {
+  mineLabel();
+  return fetch(API + "/leads/map", { headers: { Authorization: "Bearer " + token() }, cache: "no-store" })
+    .then(r => { if (r.status === 401) { SESSION_OK = false; return null; } return r.ok ? r.json() : null; })
+    .then(d => {
+      if (!SESSION_OK) { renderMine(); map.removeLayer(mineCluster); $("mineBox").style.display = "none"; return; }
+      if (!d || !Array.isArray(d.leads)) { $("mineBox").lastChild.textContent = " My saved leads · could not load"; return; }
+      MINE = d.leads;
+      MINE.forEach(l => keysFor(l.name, l.geo?.lat, l.geo?.lng, l.phone).forEach(k => ADDED.add(k)));
+      renderMine(); focusFromUrl(); locateMissing();
+    })
+    .catch(() => { $("mineBox").lastChild.textContent = " My saved leads · could not load"; });
+}
+let mt = null;
+$("fMine").addEventListener("change", () => {
+  if ($("fMine").checked) { map.addLayer(mineCluster); renderMine(); }
+  else { renderMine(); map.removeLayer(mineCluster); }
+});
+$("q").addEventListener("input", () => { if (MINE && $("fMine").checked) { clearTimeout(mt); mt = setTimeout(renderMine, 250); } });
+if (SIGNED_IN) { $("mineBox").style.display = "flex"; map.addLayer(mineCluster); loadMine(); }
 
 fetch(BASE + "index.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(ix => {
   INDEX = ix;

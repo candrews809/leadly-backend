@@ -1112,15 +1112,11 @@ nav{position:sticky;top:0;z-index:100;background:rgba(10,10,12,0.86);backdrop-fi
 .ld-map .leaflet-control-attribution{font-size:9px;background:rgba(8,8,8,0.75);color:#777}
 .ld-map .leaflet-control-attribution a{color:#999}
 .ld-map .leaflet-bar a{background:#1a1a1a;color:#ddd;border-bottom-color:#2a2a2a}
-.map-open-btn{display:inline-flex;align-items:center;gap:7px;background:#00e87a;color:#04130b;border:1px solid #00e87a;padding:9px 16px;border-radius:9px;font-weight:700;font-size:14px;cursor:pointer;font-family:'Inter',sans-serif;box-shadow:0 0 0 3px rgba(0,232,122,0.18),0 4px 14px rgba(0,232,122,0.25);text-decoration:none;white-space:nowrap}
-.map-open-btn:hover{background:#2bf393;box-shadow:0 0 0 4px rgba(0,232,122,0.28),0 6px 18px rgba(0,232,122,0.35)}
-.map-all-btn{display:inline-flex;align-items:center;gap:7px;background:transparent;color:#00e87a;border:1.5px solid #00e87a;padding:8px 14px;border-radius:9px;font-weight:700;font-size:14px;cursor:pointer;font-family:'Inter',sans-serif;text-decoration:none;white-space:nowrap}
-.map-all-btn:hover{background:rgba(0,232,122,0.12)}
 .leads-head-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
 /* add / import / export leads */
 .lead-tool-btn{display:inline-flex;align-items:center;background:rgba(0,232,122,0.08);color:#00e87a;border:1px solid rgba(0,232,122,0.35);padding:7px 12px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;font-family:'Inter',sans-serif;white-space:nowrap}
 .lead-tool-btn:hover{background:rgba(0,232,122,0.18)}
-/* leads toolbar: [Add | Import | Export] on the left, map buttons on the right */
+/* leads toolbar: [Add | Import | Export] */
 .leads-count-pill{display:inline-block;margin-left:10px;padding:2px 9px;border-radius:999px;background:#1a1a1a;border:1px solid #2a2a2a;color:#888;font-size:12px;font-weight:600;vertical-align:middle}
 .leads-toolbar{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin:-4px 0 14px;padding:8px;background:#0d0d0d;border:1px solid #1f1f1f;border-radius:11px}
 .lt-group{display:flex;align-items:stretch;border:1px solid rgba(0,232,122,0.35);border-radius:9px;overflow:hidden}
@@ -1128,9 +1124,6 @@ nav{position:sticky;top:0;z-index:100;background:rgba(10,10,12,0.86);backdrop-fi
 .lt-group .lead-tool-btn+.lead-tool-btn{border-left:1px solid rgba(0,232,122,0.25)}
 .lt-group .lead-tool-btn.lt-primary{background:#00e87a;color:#04130b;font-weight:700}
 .lt-group .lead-tool-btn.lt-primary:hover{background:#2bf393}
-.lt-maps{display:flex;align-items:center;gap:8px}
-.lt-maps>*{flex:1;justify-content:center}
-.leads-toolbar .map-open-btn,.leads-toolbar .map-all-btn{padding:8px 13px;font-size:13px;border-radius:9px;box-shadow:none}
 .ll-modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;z-index:9000;padding:16px}
 .ll-modal{background:#111;border:1px solid #232323;border-radius:14px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:22px;color:#eee;font-family:'Inter',sans-serif;box-sizing:border-box}
 .ll-modal h3{margin:0 0 6px;font-size:18px}
@@ -1666,9 +1659,6 @@ function renderDashboard(d) {
         <button class="lead-tool-btn" onclick="openImport()" title="Import leads from a CSV, Excel or contacts file">Import</button>
         <button class="lead-tool-btn" onclick="exportLeads()" title="Download all your leads as a CSV">Export</button>
       </div>
-      <div class="lt-maps" role="group" aria-label="Maps">
-        <a id="leads-map-btn" class="map-open-btn" href="/page/leadly-map?mine=1" title="Your saved leads and every business on the Leadly map">&#128205; Lead Map</a>
-      </div>
     </div>
     <div class="search-wrap">
       <span class="search-icon">&#128269;</span>
@@ -2044,8 +2034,7 @@ function refreshLeadList() {
   document.getElementById('leads-list').innerHTML = allLeads.map(function (l, idx) { return leadCardHtml(l, idx); }).join('');
   syncLeadHeader();
 }
-// Keeps the "X total" label in step with allLeads. The Lead Map button always shows:
-// it is the one map, with public businesses even before any lead is saved.
+// Keeps the "X total" label in step with allLeads.
 function syncLeadHeader() {
   const totalEl = document.getElementById('leads-total');
   if (totalEl) totalEl.textContent = allLeads.length + ' total';

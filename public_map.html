@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Leadly Lead Map: find local businesses to call</title>
-<meta name="description" content="Browse thousands of local businesses on a map, with public phone numbers and websites. Pick an area and start calling. Free from Leadly.">
+<meta name="description" content="Browse thousands of local businesses on a map, with public phone numbers, emails and websites. Pick an area and start reaching out. Free from Leadly.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
@@ -54,14 +54,14 @@
   <header>
     <a class="brand" href="https://useleadly.io/">Lead<span>ly</span></a>
     <h1>Lead Map</h1>
-    <p class="sub">Local businesses with public phone numbers and websites. Pick a country, zoom to an area and start calling.</p>
+    <p class="sub">Local businesses with public phone numbers, emails and websites. Pick a country, zoom to an area and start reaching out.</p>
     <a class="cta" id="cta" href="https://useleadly.io/signup-page">Get your free Leadly page</a>
   </header>
   <div class="filters">
     <select id="fCountry"><option value="">Global</option></select>
     <input id="q" placeholder="Search business, category or town…">
     <select id="fCat"><option value="">All categories</option></select>
-    <select id="fPhone"><option value="">Phone: any</option><option value="yes">Has a phone number</option></select>
+    <select id="fPhone"><option value="">Contact: any</option><option value="phone">Has a phone number</option><option value="email">Has an email</option><option value="web">Has a website</option></select>
   </div>
   <div id="status">Loading…</div>
   <div id="list"></div>
@@ -124,7 +124,7 @@ async function addLead(btn) {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token() },
       body: JSON.stringify({
-        name, email: "", phone: phone || "", website: safeUrl(web),
+        name, email: r[8] || "", phone: phone || "", website: safeUrl(web),
         address: [city, region, r.ctry || current].filter(Boolean).join(", "),
         lat, lng, message: "Added from the Leadly map" + (cat ? " · " + cat : ""), source: "public_map"
       })
@@ -211,11 +211,12 @@ function loadGlobal() {
 }
 
 function popup(r) {
-  const [name, cat, city, region, , , phone, web] = r, w = safeUrl(web);
+  const [name, cat, city, region, , , phone, web, email] = r, w = safeUrl(web);
   return `<div class="pop"><h3>${esc(name)}</h3>
     <div class="k">${esc(cat || "Business")}</div>
     <div>${esc([city, region, current ? "" : r.ctry].filter(Boolean).join(", ") || r.ctry || current)}</div>
     ${phone ? `<div>Phone: <a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a></div>` : ""}
+    ${email ? `<div>Email: <a href="mailto:${esc(email)}">${esc(email)}</a></div>` : ""}
     ${w ? `<div>Website: <a href="${esc(w)}" target="_blank" rel="noopener nofollow">${esc(host(w))}</a></div>` : ""}
     <div class="note">Public listing. Ask for the owner or manager.</div>
     ${SIGNED_IN
@@ -232,7 +233,7 @@ function showOverview() {
   countryList();
 }
 function countryList() {
-  $("list").innerHTML = INDEX.countries.map(c => `<div class="item citem" data-c="${esc(c.name)}"><b>${esc(c.name)}</b><small>${c.count.toLocaleString()} businesses · ${c.phones.toLocaleString()} with a phone</small></div>`).join("");
+  $("list").innerHTML = INDEX.countries.map(c => `<div class="item citem" data-c="${esc(c.name)}"><b>${esc(c.name)}</b><small>${c.count.toLocaleString()} businesses · ${c.phones.toLocaleString()} with a phone · ${(c.emails || 0).toLocaleString()} with an email</small></div>`).join("");
 }
 
 async function loadCountry(name) {
@@ -273,7 +274,8 @@ function render() {
   if (!current && ROWS !== GLOBAL_ROWS) return renderGlobal();
   if (!current && !filtersActive()) return renderGlobal();
   const q = $("q").value.trim().toLowerCase(), cat = $("fCat").value, ph = $("fPhone").value;
-  LAST = ROWS.filter(x => (!q || x.t.includes(q)) && (!cat || x.r[1] === cat) && (ph !== "yes" || x.r[6]));
+  const hasContact = r => !ph || (ph === "phone" ? r[6] : ph === "email" ? r[8] : ph === "web" ? r[7] : true);
+  LAST = ROWS.filter(x => (!q || x.t.includes(q)) && (!cat || x.r[1] === cat) && hasContact(x.r));
   cluster.clearLayers(); cluster.addLayers(LAST.map(mk));
   renderList();
 }
@@ -281,7 +283,7 @@ function renderList() {
   const b = map.getBounds();
   VIEW = LAST.filter(x => b.contains([x.r[4], x.r[5]]));
   $("status").textContent = `${LAST.length.toLocaleString()} businesses ${current ? "in " + current : "worldwide"} · ${VIEW.length.toLocaleString()} in view`;
-  $("list").innerHTML = VIEW.slice(0, 300).map((x, i) => `<div class="item" data-i="${i}"><b>${esc(x.r[0])}</b><small>${esc(x.r[1] || "Business")} · ${esc([x.r[2], x.r[3], current ? "" : x.r.ctry].filter(Boolean).join(", ") || x.r.ctry)}${x.r[6] ? ' · <span class="ph">phone</span>' : ""}</small></div>`).join("")
+  $("list").innerHTML = VIEW.slice(0, 300).map((x, i) => `<div class="item" data-i="${i}"><b>${esc(x.r[0])}</b><small>${esc(x.r[1] || "Business")} · ${esc([x.r[2], x.r[3], current ? "" : x.r.ctry].filter(Boolean).join(", ") || x.r.ctry)}${x.r[6] ? ' · <span class="ph">phone</span>' : ""}${x.r[8] ? ' · <span class="ph">email</span>' : ""}</small></div>`).join("")
     + (VIEW.length > 300 ? `<div class="item"><small>Showing 300 of ${VIEW.length.toLocaleString()} in view. Zoom in or search to narrow it down.</small></div>` : "")
     + (!VIEW.length && LAST.length ? `<div class="item"><small>Nothing in this view. Zoom out or move the map.</small></div>` : "");
 }

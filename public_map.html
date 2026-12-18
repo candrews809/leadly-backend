@@ -80,7 +80,7 @@
     <a class="cta" id="cta" href="https://useleadly.io/signup-page">Get your free Leadly page</a>
   </header>
   <div class="filters">
-    <select id="fCountry"><option value="">Global</option></select>
+    <select id="fCountry"><option value="">Global (country totals)</option><option value="__all__">All countries (world map)</option></select>
     <input id="q" placeholder="Search business, category or town…">
     <select id="fCat"><option value="">All categories</option></select>
     <select id="fPhone"><option value="">Contact: any</option><option value="phone">Has a phone number</option><option value="email">Has an email</option><option value="web">Has a website</option></select>
@@ -95,6 +95,7 @@
 <button id="closeMap" type="button" aria-label="Close the map" title="Close the map"><span class="x" aria-hidden="true">&times;</span>Close</button>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="https://unpkg.com/supercluster@8.0.1/dist/supercluster.min.js"></script>
 <script>
 // Signed-in visitors (dashboard login token in this browser) get "Open your dashboard" instead of sign-up.
 // A stale token is handled by the dashboard itself, which sends a 401 back to /signup-page.
@@ -184,12 +185,8 @@ async function addLead(btn) {
 }
 document.addEventListener("click", e => { const b = e.target.closest("button.addlead"); if (b) addLead(b); });
 document.getElementById("closeMap").addEventListener("click", () => {
-  // Close leaves the map but stays on Leadly: never close the browser tab.
-  const dest = SIGNED_IN ? DASH_URL : "https://useleadly.io/";
-  let sameSite = false;
-  try { sameSite = !!document.referrer && new URL(document.referrer).host.endsWith("useleadly.io"); } catch (e) {}
-  if (history.length > 1 && sameSite) { history.back(); return; }
-  location.href = dest;
+  // Close always goes to the dashboard (it sends signed-out visitors on to sign-up).
+  location.href = DASH_URL;
 });
 const BASE = "/page/leadly-map/";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -217,6 +214,11 @@ const cluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 4
 map.addLayer(cluster);
 
 let INDEX = null, ROWS = [], current = "", GLOBAL_ROWS = null, globalLoading = null;
+// "All countries (world map)": every business at once. Leaflet's own clustering can't hold
+// 500k+ pins, so this mode indexes them with Supercluster and draws only what is in view.
+const ALL = "__all__";
+let allMode = false, GLOBAL_PARTIAL = [], LOAD_DONE = 0, SC = null, allT = null, CL_MARKS = new Set();
+const worldLayer = L.layerGroup().addTo(map);
 const cache = new Map();
 // pins are made only for rows a filter actually shows, so Global (390k+ rows) stays responsive
 const mk = x => x.m || (x.m = L.circleMarker([x.r[4], x.r[5]], { radius: 6, color: "#080808", weight: 1, fillColor: "#00e87a", fillOpacity: .9 }).bindPopup(() => popup(x.r), { maxWidth: 300 }));
@@ -241,10 +243,12 @@ function loadGlobal() {
       while (list.length) {
         const c = list.shift(), d = await fetchCountry(c);
         d.rows.forEach(r => out.push(toRow(r, c.name)));
-        done++;
-        if (!current) $("status").textContent = `Loading every country… ${done} of ${INDEX.countries.length}`;
+        done++; LOAD_DONE = done;
+        if (allMode) scheduleAll();
+        else if (!current) $("status").textContent = `Loading every country… ${done} of ${INDEX.countries.length}`;
       }
     };
+    GLOBAL_PARTIAL = out;
     await Promise.all(Array.from({ length: 6 }, worker));
     GLOBAL_ROWS = out; return out;
   })();
@@ -279,6 +283,8 @@ function countryList() {
 }
 
 async function loadCountry(name) {
+  if (name === ALL) return loadAll();
+  leaveAll();
   current = name;
   cluster.clearLayers(); ROWS = [];
   if (!name) { fillCats((INDEX.cats || []).map(x => x[0])); map.setView([25, 0], 2); return renderGlobal(); }
@@ -313,6 +319,7 @@ async function renderGlobal() {
 // mid-zoom would swap out the marker a list click is zooming to).
 let LAST = [], VIEW = [];
 function render() {
+  if (allMode) return rebuildAll();
   if (!current && ROWS !== GLOBAL_ROWS) return renderGlobal();
   if (!current && !filtersActive()) return renderGlobal();
   const q = $("q").value.trim().toLowerCase(), cat = $("fCat").value, ph = $("fPhone").value;
@@ -324,12 +331,71 @@ function render() {
 function renderList() {
   const b = map.getBounds();
   VIEW = LAST.filter(x => b.contains([x.r[4], x.r[5]]));
-  $("status").textContent = `${LAST.length.toLocaleString()} businesses ${current ? "in " + current : "worldwide"} · ${VIEW.length.toLocaleString()} in view`;
+  $("status").textContent = `${LAST.length.toLocaleString()} businesses ${current ? "in " + current : "worldwide"} · ${VIEW.length.toLocaleString()} in view`
+    + (allMode && !GLOBAL_ROWS ? ` · loading ${LOAD_DONE} of ${INDEX.countries.length} countries…` : "");
   $("list").innerHTML = VIEW.slice(0, 300).map((x, i) => `<div class="item" data-i="${i}"><b>${esc(x.r[0])}</b><small>${esc(x.r[1] || "Business")} · ${esc([x.r[2], x.r[3], current ? "" : x.r.ctry].filter(Boolean).join(", ") || x.r.ctry)}${x.r[6] ? ' · <span class="ph">phone</span>' : ""}${x.r[8] ? ' · <span class="ph">email</span>' : ""}</small></div>`).join("")
     + (VIEW.length > 300 ? `<div class="item"><small>Showing 300 of ${VIEW.length.toLocaleString()} in view. Zoom in or search to narrow it down.</small></div>` : "")
     + (!VIEW.length && LAST.length ? `<div class="item"><small>Nothing in this view. Zoom out or move the map.</small></div>` : "");
 }
 function setStatus() { $("status").textContent = `${INDEX.total.toLocaleString()} businesses in ${INDEX.countries.length} countries. Click a country to explore.`; }
+
+// ── All countries (world map) ─────────────────────────────────────────────
+function loadAll() {
+  allMode = true; current = "";
+  cluster.clearLayers(); ROWS = [];
+  fillCats((INDEX.cats || []).map(x => x[0]));
+  map.removeLayer(overview);
+  map.setView([25, 0], 2);
+  rebuildAll();   // whatever has loaded already shows straight away
+  if (!GLOBAL_ROWS) loadGlobal().then(() => { if (allMode) rebuildAll(); })
+    .catch(() => { if (allMode) $("status").textContent = "Could not load every country. Please try again."; });
+}
+function leaveAll() {
+  if (!allMode) return;
+  allMode = false; SC = null; clearTimeout(allT); allT = null;
+  worldLayer.clearLayers(); CL_MARKS = new Set(); LAST = []; VIEW = [];
+}
+// While countries are still arriving, re-index at most every 2.5s so pins fill in without freezing the page.
+function scheduleAll() {
+  if (allT) return;
+  allT = setTimeout(() => { allT = null; if (allMode && !GLOBAL_ROWS) rebuildAll(); }, 2500);
+}
+function rebuildAll() {
+  const src = GLOBAL_ROWS || GLOBAL_PARTIAL;
+  const q = $("q").value.trim().toLowerCase(), cat = $("fCat").value, ph = $("fPhone").value;
+  const hasContact = r => !ph || (ph === "phone" ? r[6] : ph === "email" ? r[8] : ph === "web" ? r[7] : true);
+  LAST = src.filter(x => (!q || x.t.includes(q)) && (!cat || x.r[1] === cat) && hasContact(x.r));
+  SC = new Supercluster({ radius: 60, maxZoom: 16 });
+  SC.load(LAST.map((x, i) => ({ type: "Feature", properties: { i }, geometry: { type: "Point", coordinates: [x.r[5], x.r[4]] } })));
+  drawAll(); renderList();
+}
+const wrapLng = x => ((x + 180) % 360 + 360) % 360 - 180;
+function drawAll() {
+  // Cluster bubbles are redrawn each time; single pins already on the map stay put, so an open
+  // popup survives the small pan Leaflet makes to fit it.
+  CL_MARKS.forEach(m => worldLayer.removeLayer(m)); CL_MARKS = new Set();
+  if (!allMode || !SC) { worldLayer.clearLayers(); return; }
+  const b = map.getBounds(), z = Math.round(map.getZoom());
+  const s = Math.max(-85, b.getSouth()), n = Math.min(85, b.getNorth());
+  const wide = b.getEast() - b.getWest() >= 360;
+  const w = wide ? -180 : wrapLng(b.getWest()), e = wide ? 180 : wrapLng(b.getEast());
+  const next = new Set();
+  SC.getClusters([w, s, e, n], z).forEach(f => {
+    const [lng, lat] = f.geometry.coordinates;
+    if (f.properties.cluster) {
+      const k = f.properties.point_count, size = k < 100 ? "small" : k < 1000 ? "medium" : "large";
+      const m = L.marker([lat, lng], { icon: L.divIcon({ className: "marker-cluster marker-cluster-" + size, iconSize: [40, 40],
+          html: `<div><span>${kfmt(k)}</span></div>` }), title: `${k.toLocaleString()} businesses` })
+        .on("click", () => map.setView([lat, lng], Math.min(SC.getClusterExpansionZoom(f.properties.cluster_id), 18)));
+      CL_MARKS.add(m); worldLayer.addLayer(m);
+    } else {
+      next.add(mk(LAST[f.properties.i]));
+    }
+  });
+  worldLayer.eachLayer(l => { if (!CL_MARKS.has(l) && !next.has(l) && !(l.isPopupOpen && l.isPopupOpen())) worldLayer.removeLayer(l); });
+  next.forEach(m => { if (!worldLayer.hasLayer(m)) worldLayer.addLayer(m); });
+}
+map.on("moveend", () => { if (allMode) drawAll(); });
 
 $("list").addEventListener("click", e => {
   const ci = e.target.closest(".citem"); if (ci) { $("fCountry").value = ci.dataset.c; loadCountry(ci.dataset.c); return; }

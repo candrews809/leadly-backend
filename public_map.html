@@ -365,7 +365,7 @@ function rebuildAll() {
   const q = $("q").value.trim().toLowerCase(), cat = $("fCat").value, ph = $("fPhone").value;
   const hasContact = r => !ph || (ph === "phone" ? r[6] : ph === "email" ? r[8] : ph === "web" ? r[7] : true);
   LAST = src.filter(x => (!q || x.t.includes(q)) && (!cat || x.r[1] === cat) && hasContact(x.r));
-  SC = new Supercluster({ radius: 60, maxZoom: 16 });
+  SC = new Supercluster({ radius: 120, maxZoom: 16 });   // radius is in 512px-tile units: 120 = ~60 screen px, so 40px bubbles don't overlap
   SC.load(LAST.map((x, i) => ({ type: "Feature", properties: { i }, geometry: { type: "Point", coordinates: [x.r[5], x.r[4]] } })));
   drawAll(); renderList();
 }

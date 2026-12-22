@@ -48,6 +48,10 @@
   #mineBox { display:none; align-items:center; gap:8px; padding:7px 8px; border:1px solid #1f4d7a; border-radius:6px; background:#0b1520; color:#9cc9ff; font-size:13px; cursor:pointer; }
   #mineBox input { width:auto; margin:0; accent-color:#4da3ff; }
   .cmark.mine { background:#4da3ff; box-shadow:0 0 0 3px rgba(77,163,255,.3); }
+  /* Saved pins draw on their own SVG layer above the public pins. The layer itself must let
+     clicks through, or it covers every public pin under it; only the saved pins catch clicks. */
+  .leaflet-mine-pane > svg { pointer-events:none; }
+  .leaflet-mine-pane > svg path.leaflet-interactive { pointer-events:auto; }
   .pop .mtag { background:#4da3ff; }
   .pop .psave, .pop .pc .done { margin-top:5px; padding:4px 9px; font-size:12px; }
   .pop .pc .done { padding:0; }
@@ -531,6 +535,9 @@ document.addEventListener("click", e => { const b = e.target.closest("button.psa
 // dashboard's separate map. Form leads are visitor-typed, so every field is escaped.
 const PARAMS = new URLSearchParams(location.search);
 map.createPane("minePane").style.zIndex = 450;   // saved pins draw above public and private pins
+// SVG, not the map's default canvas: a canvas in this pane covers the whole map and swallows
+// clicks meant for public pins below it (even with the layer switched off). See the CSS above.
+const mineRenderer = L.svg({ pane: "minePane" });
 const mineCluster = L.markerClusterGroup({ chunkedLoading: false, maxClusterRadius: 40,
   iconCreateFunction: cl => L.divIcon({ className: "", iconSize: [34, 34],
     html: `<div class="cmark mine" style="width:34px;height:34px">${kfmt(cl.getChildCount())}</div>` }) });
@@ -560,7 +567,7 @@ function mineMarker(l) {
   const id = String(l._id);
   let m = MINE_MARK.get(id);
   if (!m) {
-    m = L.circleMarker([l.geo.lat, l.geo.lng], { pane: "minePane", radius: 9, color: "#ffffff", weight: 2, fillColor: "#4da3ff", fillOpacity: .95 })
+    m = L.circleMarker([l.geo.lat, l.geo.lng], { pane: "minePane", renderer: mineRenderer, radius: 9, color: "#ffffff", weight: 2, fillColor: "#4da3ff", fillOpacity: .95 })
       .bindPopup(() => minePopup(l), { maxWidth: 300 });
     MINE_MARK.set(id, m);
   }

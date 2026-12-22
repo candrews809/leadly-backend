@@ -282,6 +282,12 @@ input::placeholder{color:#555}
 .benefits li{display:flex;gap:9px;align-items:flex-start;color:#a8a8a2;font-size:13.5px;line-height:1.45;margin-bottom:9px}
 .benefits li span{color:#00e87a;font-weight:700;flex-shrink:0}
 .proof-line{text-align:center;color:#666;font-size:12.5px;margin-top:18px}
+.pro-tag{display:inline-block;background:rgba(0,232,122,0.12);color:#00e87a;font-size:11px;font-weight:700;padding:1px 7px;border-radius:100px;margin-left:4px;vertical-align:1px}
+.faq{margin-top:28px;border-top:1px solid rgba(255,255,255,0.08);padding-top:20px}
+.faq h3{font-family:'Archivo',sans-serif;font-size:15px;font-weight:700;margin-bottom:10px;color:#f5f5f0}
+.faq details{border-bottom:1px solid rgba(255,255,255,0.06);padding:10px 0}
+.faq summary{cursor:pointer;font-size:14px;color:#c9c9c4;font-weight:500}
+.faq details p{color:#888;font-size:13.5px;line-height:1.55;margin-top:8px}
 .success-box{text-align:center;padding:40px 20px;display:none}
 .success-box h2{font-family:'Archivo',sans-serif;font-size:28px;font-weight:800;margin:16px 0 8px}
 .success-box p{color:#888;margin-bottom:24px}
@@ -297,9 +303,9 @@ input::placeholder{color:#555}
   <div class="box">
     <div id="form-section">
       <div class="badge">14-day free trial — no credit card</div>
-      <h1>Turn your website visitors into paying clients</h1>
-      <p class="sub">Your own lead capture page, live in 60 seconds. Every lead goes straight to you.</p>
-      <div class="price-hook">Most lead services charge <s>$30–100 per lead</s>.<br><b>Try Leadly free for 14 days. No credit card required.</b></div>
+      <h1>Get your first 50 local business leads free</h1>
+      <p class="sub">Pick a business type and city. No card required.</p>
+      <div class="price-hook"><b>Free for 14 days.</b> Plans from $9/mo after your trial.</div>
       <div class="trust-bar">
         <div class="trust-pill">SSL encrypted</div>
         <div class="trust-pill"><span>✓</span> Cancel anytime</div>
@@ -324,11 +330,18 @@ input::placeholder{color:#555}
           <div class="trust-item"><span>✓</span> Setup in 60s</div>
         </div>
         <ul class="benefits">
-          <li><span>✓</span> A branded page that captures leads from your website 24/7 — even while you sleep</li>
-          <li><span>✓</span> Find local business leads with the built-in lead finder</li>
-          <li><span>✓</span> Send every lead to Salesforce, HubSpot, GoHighLevel, or Zapier automatically</li>
+          <li><span>✓</span> Search local businesses by type and city: name, phone, website and rating</li>
+          <li><span>✓</span> A free lead capture page that collects inquiries 24/7</li>
+          <li><span>✓</span> Send leads to Salesforce, HubSpot or GoHighLevel via Zapier</li>
         </ul>
         <p class="proof-line">Built for freelancers, agencies & local businesses</p>
+        <div class="faq">
+          <h3>Questions</h3>
+          <details><summary>Where does the data come from?</summary><p>Lead searches pull public business listings from Google Maps. The free lead map uses public OpenStreetMap listings.</p></details>
+          <details><summary>How fresh is it?</summary><p>Searches run live, so you see the listing as it is on Google right now. The map is rebuilt from OpenStreetMap regularly.</p></details>
+          <details><summary>Does it include emails?</summary><p>Searches give you name, phone, website, address and rating, not emails. The map shows an email only when the business published one publicly.</p></details>
+          <details><summary>What happens after 14 days?</summary><p>Nothing is charged. Pick a plan to keep going: Starter $9/mo, Pro $29/mo or Agency $79/mo. Cancel anytime.</p></details>
+        </div>
       </div>
 
       <!-- LOGIN -->

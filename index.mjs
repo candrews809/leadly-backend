@@ -1115,6 +1115,24 @@ nav{position:sticky;top:0;z-index:100;background:rgba(10,10,12,0.86);backdrop-fi
 .ld-btn.primary{background:#00e87a;color:#080808;border-color:#00e87a}
 .ld-btn.primary:hover{background:#00c96a}
 .ld-btn.disabled,.ld-btn:disabled{opacity:.35;pointer-events:none}
+.lead-email-row{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.email-lead-btn{background:rgba(0,232,122,0.12);color:#00e87a;border:1px solid rgba(0,232,122,0.35);border-radius:7px;padding:5px 12px;font-size:12px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer}
+.email-lead-btn:hover{background:rgba(0,232,122,0.2)}
+.emailed-tag{font-size:11px;color:#9a9a92;background:rgba(255,255,255,0.06);border-radius:100px;padding:3px 9px}
+.cm-wrap{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;padding:16px}
+.cm-backdrop{position:absolute;inset:0;background:rgba(0,0,0,0.65)}
+.cm-panel{position:relative;width:100%;max-width:560px;max-height:92vh;overflow:auto;background:#141414;border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:22px;color:#f5f5f0;font-family:'Inter',sans-serif;box-shadow:0 20px 60px rgba(0,0,0,0.5)}
+.cm-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.cm-title{font-size:17px;font-weight:700}
+.cm-x{background:none;border:none;color:#aaa;font-size:18px;cursor:pointer}
+.cm-field{display:block;margin-bottom:12px}
+.cm-field span{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#888;margin-bottom:5px}
+.cm-field input,.cm-field textarea{width:100%;box-sizing:border-box;background:#0d0d0d;border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#f5f5f0;padding:10px 12px;font-size:14px;font-family:'Inter',sans-serif}
+.cm-field textarea{min-height:190px;resize:vertical;line-height:1.5}
+.cm-field input[readonly]{color:#bbb}
+.cm-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px}
+.cm-note{font-size:12px;color:#888;margin-top:12px;line-height:1.5}
+@media (max-width:520px){.cm-actions{grid-template-columns:1fr}}
 .ld-map{height:240px;border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);background:#141414}
 .ld-map-empty,.ld-map-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#777;font-size:13px;padding:20px;line-height:1.5;height:auto;min-height:120px}
 .ld-map-sub{color:#555;font-size:12px;margin-top:4px}
@@ -1340,12 +1358,107 @@ function leadCardHtml(l, i) {
   if (l.message) h += '<div class="lead-note">' + esc(l.message) + '</div>';
   if (!l.email && l.website) h += '<button class="find-email-btn" id="fe-' + id + '" data-id="' + id + '" onclick="findEmail(this.dataset.id)">Find email</button>';
   if (!l.phone && !l.website && !l.email) h += '<div class="lead-note">No contact info on file</div>';
+  if (l.email) h += '<div class="lead-email-row"><button class="email-lead-btn" data-id="' + id + '" onclick="openCompose(this.dataset.id)">Email</button>' +
+    (l.emailedAt ? '<span class="emailed-tag">Emailed ' + fmtShort(l.emailedAt) + '</span>' : '') + '</div>';
   h += '<div class="lead-date">' + fmtDate(l.timestamp) + '</div>' +
     '<span class="lead-open-hint">View details &rarr;</span>' +
     '</div>' +
     '<button class="delete-lead-btn" data-id="' + id + '" onclick="deleteLead(this.dataset.id, this)" title="Delete lead">✕</button>' +
     '</div>';
   return h;
+}
+
+function fmtShort(t) {
+  return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+// ── Compose popup: writes the email here, then hands it to the user's own Gmail,
+// Outlook or mail app so it goes from their address and replies land in their inbox.
+let composePanel = null;
+function composeDraft(l) {
+  const d = window._dash || {};
+  const NL = String.fromCharCode(10);
+  const biz = isProspect(l);
+  const first = String(l.name || '').trim().split(' ')[0];
+  const lines = [];
+  lines.push(biz || !first ? 'Hi there,' : 'Hi ' + first + ',');
+  lines.push('');
+  if (biz) {
+    lines.push('I came across ' + (l.name || 'your business') + ' and wanted to reach out.');
+  } else {
+    lines.push('Thanks for getting in touch' + (l.message ? ' about "' + l.message + '"' : '') + '.');
+  }
+  lines.push('Is there a good time this week for a quick call?');
+  lines.push('');
+  lines.push('Thanks,');
+  if (d.name) lines.push(d.name);
+  if (d.businessName) lines.push(d.businessName);
+  return {
+    subject: biz ? 'Quick question for ' + (l.name || 'your team') : 'Following up on your request',
+    body: lines.join(NL)
+  };
+}
+function openCompose(id) {
+  const l = leadById(id);
+  if (!l || !l.email) { toast('No email on file for this lead'); return; }
+  closeCompose();
+  const draft = composeDraft(l);
+  const wrap = document.createElement('div');
+  wrap.className = 'cm-wrap';
+  wrap.innerHTML =
+    '<div class="cm-backdrop" data-cmclose="1"></div>' +
+    '<div class="cm-panel" role="dialog" aria-modal="true" aria-labelledby="cm-title">' +
+      '<div class="cm-head"><div class="cm-title" id="cm-title">Email ' + esc(l.name || l.email) + '</div>' +
+      '<button class="cm-x" data-cmclose="1" aria-label="Close">✕</button></div>' +
+      '<label class="cm-field"><span>To</span><input class="cm-to" readonly></label>' +
+      '<label class="cm-field"><span>Subject</span><input class="cm-subject"></label>' +
+      '<label class="cm-field"><span>Message</span><textarea class="cm-body"></textarea></label>' +
+      '<div class="cm-actions">' +
+        '<button class="ld-btn primary" data-send="gmail">Open in Gmail</button>' +
+        '<button class="ld-btn" data-send="outlook">Open in Outlook</button>' +
+        '<button class="ld-btn" data-send="mail">Mail app</button>' +
+      '</div>' +
+      '<div class="cm-note">Your email opens ready to send from your own account. Nothing goes out until you hit send there.</div>' +
+    '</div>';
+  wrap.querySelector('.cm-to').value = l.email;
+  wrap.querySelector('.cm-subject').value = draft.subject;
+  wrap.querySelector('.cm-body').value = draft.body;
+  wrap.addEventListener('click', function (e) {
+    if (e.target.closest('[data-cmclose]')) { closeCompose(); return; }
+    const b = e.target.closest('[data-send]');
+    if (b) sendCompose(String(l._id), l.email, b.getAttribute('data-send'));
+  });
+  wrap.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); closeCompose(); } });
+  document.body.appendChild(wrap);
+  composePanel = wrap;
+  wrap.querySelector('.cm-subject').focus();
+}
+function closeCompose() {
+  if (composePanel) { composePanel.remove(); composePanel = null; }
+}
+function sendCompose(id, to, how) {
+  const subject = composePanel.querySelector('.cm-subject').value;
+  const body = composePanel.querySelector('.cm-body').value;
+  const t = encodeURIComponent(to), s = encodeURIComponent(subject), b = encodeURIComponent(body);
+  if (how === 'gmail') window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' + t + '&su=' + s + '&body=' + b, '_blank', 'noopener');
+  else if (how === 'outlook') window.open('https://outlook.office.com/mail/deeplink/compose?to=' + t + '&subject=' + s + '&body=' + b, '_blank', 'noopener');
+  else window.location.href = 'mailto:' + to + '?subject=' + s + '&body=' + b;
+  closeCompose();
+  markEmailed(id);
+}
+async function markEmailed(id) {
+  try {
+    const res = await fetch(API + '/leads/' + id + '/emailed', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+    const data = await res.json();
+    if (!data.success) return;
+    [allLeads, mapLeads].forEach(function (list) {
+      (list || []).forEach(function (x) { if (String(x._id) === String(id)) x.emailedAt = data.emailedAt; });
+    });
+    const idx = allLeads.findIndex(function (x) { return String(x._id) === String(id); });
+    const card = document.querySelector('.lead-card[data-id="' + id + '"]');
+    if (card && idx >= 0) card.outerHTML = leadCardHtml(allLeads[idx], idx);
+    toast('Marked as emailed');
+  } catch (e) { /* the email itself still opened; the mark just did not save */ }
 }
 
 // Built only from what the lead actually gave us. Nothing is guessed.
@@ -1408,7 +1521,7 @@ function openLead(id) {
             ? '<button class="ld-btn primary" data-addp="' + esc(l.pIndex) + '">Add lead</button>' +
               (tel ? '<a class="ld-btn" href="tel:' + esc(tel) + '">Call</a>' : '<span class="ld-btn disabled">Call</span>')
             : (tel ? '<a class="ld-btn primary" href="tel:' + esc(tel) + '">Call</a>' : '<span class="ld-btn primary disabled">Call</span>') +
-              (l.email ? '<a class="ld-btn" href="mailto:' + esc(l.email) + '">Email</a>'
+              (l.email ? '<button class="ld-btn" data-compose="' + esc(l._id) + '">Email</button>'
                 : (web ? '<button class="ld-btn" data-find="' + esc(l._id) + '">Find email</button>' : '<span class="ld-btn disabled">Email</span>'))) +
         '</div>' +
         '<section><div class="ld-label">On the map</div><div class="ld-map-wrap"><div class="ld-map ld-map-loading">Loading map…</div>' +
@@ -1428,6 +1541,8 @@ function openLead(id) {
     if (fm) openLeadsMap(fm.getAttribute('data-fullmap'));
     const ap = e.target.closest('[data-addp]');
     if (ap) addFromPanel(ap);
+    const cp = e.target.closest('[data-compose]');
+    if (cp) { const cid = cp.getAttribute('data-compose'); closeLead(true); openCompose(cid); }
   });
   document.body.appendChild(wrap);
   document.body.style.overflow = 'hidden';
@@ -3803,6 +3918,32 @@ const server = createServer(async (req, res) => {
       console.error("Export error:", err.message);
       res.writeHead(500, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "Export failed" }));
+    }
+    return;
+  }
+
+  // ── POST /leads/:id/emailed ──────────────────────────────────────────────
+  // The dashboard's Email popup hands the message to the user's own mail app,
+  // then calls this to mark the lead as contacted.
+  if (req.method === "POST" && url.startsWith("/leads/") && url.endsWith("/emailed")) {
+    const token = req.headers.authorization?.replace("Bearer ", "");
+    const user  = await getUserFromToken(token);
+    if (!user) { res.writeHead(401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Unauthorized" })); return; }
+    const leadId = url.slice("/leads/".length, -"/emailed".length);
+    try {
+      if (!/^[a-f0-9]{24}$/i.test(leadId)) throw new Error("Bad lead id");
+      const emailedAt = new Date();
+      const database = await getDb();
+      const result = await database.collection("leads").updateOne(
+        { _id: new ObjectId(leadId), businessSlug: user.slug },   // own leads only
+        { $set: { emailedAt }, $inc: { emailCount: 1 } }
+      );
+      const ok = result.matchedCount > 0;
+      res.writeHead(ok ? 200 : 404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(ok ? { success: true, emailedAt } : { error: "Lead not found" }));
+    } catch (err) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.message }));
     }
     return;
   }
